@@ -379,11 +379,43 @@ function randDir(){return new V(rnd()*2-1,rnd()*2-1,rnd()*2-1).normalize()}
 function addSprite(tex,d,kind,extra){
   const m=new THREE.SpriteMaterial({map:tex.t,alphaTest:0.5});
   const s=new THREE.Sprite(m);s.center.set(0.5,1.5/tex.H);
-  world.add(s);const e=Object.assign({s,d,kind,r:radiusAt(d),sx:1,size:1,tw:tex.W,th:tex.H},extra||{});G.ents.push(e);return e;
+  world.add(s);const e=Object.assign({s,d,kind,r:radiusAt(d),sx:1,size:1,tw:tex.W,th:tex.H,rev:isRevealed(d)},extra||{});G.ents.push(e);return e;
 }
 function setTex(e,tex){if(e.s.material.map!==tex.t){e.s.material.map=tex.t;e.s.material.needsUpdate=true}e.tw=tex.W;e.th=tex.H}
 function removeEnt(e){world.remove(e.s);e.s.material.dispose();e.dead=true;G.ents=G.ents.filter(x=>x!==e);if(e.tag){removeEnt(e.tag);e.tag=null}if(e.marked)endJob(e)}
 function freeSpot(center,a0,a1,minGap,list,tries=40){for(let t=0;t<tries;t++){const d=offsetDir(center,a0+rnd()*(a1-a0));if(!isLand(d))continue;if(list.some(o=>!o.dead&&o.d.angleTo(d)<minGap))continue;return d}return null}
+
+/* ================= neblina de exploración ================= */
+const FOGU={uTime:{value:0},uSun:{value:new V(1,0,0)}};
+function fogMaterial(){const m=new THREE.MeshLambertMaterial({vertexColors:true});
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,FOGU);
+    sh.vertexShader='attribute float reveal;\nvarying float vRev;\nvarying vec3 vWP;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vRev=reveal; float rr=smoothstep(0.0,1.0,reveal); transformed=mix(normalize(transformed)*10.16,transformed,rr); vWP=transformed;');
+    sh.fragmentShader='uniform float uTime;\nuniform vec3 uSun;\nvarying float vRev;\nvarying vec3 vWP;\n'+sh.fragmentShader.replace('#include <fog_fragment>',
+      `vec3 pn=normalize(vWP);
+       float nz=sin(pn.x*11.+uTime*0.35)*sin(pn.y*9.-uTime*0.27)*sin(pn.z*10.+uTime*0.22)+0.5*sin((pn.x+pn.z)*23.-uTime*0.5);
+       vec3 fc=mix(vec3(0.06,0.065,0.15),vec3(0.17,0.18,0.32),0.5+0.35*nz);
+       float L=0.4+0.6*smoothstep(-0.25,0.35,dot(pn,uSun));
+       float r=smoothstep(0.0,1.0,vRev);
+       gl_FragColor.rgb=mix(fc*L,gl_FragColor.rgb,r);
+       #include <fog_fragment>`)};
+  return m}
+function initFog(geo){const pos=geo.attributes.position,n=pos.count,v=new Float32Array(n*3);
+  for(let i=0;i<n;i++){tA.fromBufferAttribute(pos,i).normalize();v[i*3]=tA.x;v[i*3+1]=tA.y;v[i*3+2]=tA.z}
+  G.vdir=v;G.revA=new THREE.BufferAttribute(new Float32Array(n),1);geo.setAttribute('reveal',G.revA);G.reveals=[]}
+function isRevealed(d){if(!G||!G.reveals)return false;for(const r of G.reveals)if(d.dot(r.d)>r.co)return true;return false}
+function reveal(d,rad){
+  const ci=Math.cos(rad),co=Math.cos(rad+0.05);G.reveals.push({d:d.clone(),co});
+  const a=G.revA.array,v=G.vdir;let ch=false;
+  for(let i=0,j=0;i<a.length;i++,j+=3){if(a[i]>=1)continue;const dt=v[j]*d.x+v[j+1]*d.y+v[j+2]*d.z;if(dt<=co)continue;const k=Math.min(1,(dt-co)/(ci-co));if(k>a[i]){a[i]=k;ch=true}}
+  if(ch)G.revA.needsUpdate=true;
+  for(const e of G.ents)if(!e.rev&&e.d.dot(d)>co){e.rev=true;if(e.rare&&!G.seenRare){G.seenRare=true;log('Algo raro asoma entre la neblina…','rare')}}
+}
+// cada humano despeja la neblina a su alrededor
+function explore(h){if(!h.boat&&h.d.angleTo(G.village)<ISL-0.08)return;
+  if(h.lastRev&&h.d.angleTo(h.lastRev)<0.03)return;h.lastRev=h.d.clone();
+  const before=G.reveals.length;reveal(h.d,h.boat?0.17:0.13);
+  if(!G.fogHint&&h.d.angleTo(G.village)>ISL+0.1){G.fogHint=true;log('Explorando: la neblina se despeja por donde pasa tu gente','good')}}
 
 function newGame(){
   if(world){scene.remove(world);world.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}else if(o.isSprite)o.material.dispose()})}
@@ -407,7 +439,8 @@ function newGame(){
     cl.offsetHSL((rnd()-0.5)*0.01,0,(rnd()-0.5)*0.04);
     for(let k=0;k<3;k++)col.set([cl.r,cl.g,cl.b],(i+k)*3)}
   geo.setAttribute('color',new THREE.BufferAttribute(col,3));geo.computeVertexNormals();
-  G.planet=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({vertexColors:true}));world.add(G.planet);
+  initFog(geo);
+  G.planet=new THREE.Mesh(geo,fogMaterial());world.add(G.planet);
   // isla: fogata, choza, árboles básicos, rocas y arbustos
   G.fire=addSprite(FIRE[0],village.clone(),'fire',{name:'Fogata'});
   addHut(true);
@@ -435,6 +468,7 @@ function newGame(){
   for(let i=0;i<5;i++)spawnHuman(offsetDir(village,0.02+rnd()*0.03),false);
   const lon=Math.atan2(village.z,village.x);G.phase=lon-Math.PI/2+0.35;
   $('pname').textContent=G.name;$('over').hidden=true;$('log').textContent='';
+  reveal(village,ISL+0.08);
   setSpeed(1);select(null);renderBuild();
 }
 function addHut(first){const d=freeSpot(G.village,first?0.045:0.04,first?0.05:0.11,0.03,[G.fire,...G.huts],60);if(!d)return false;
@@ -666,7 +700,7 @@ function sim(dt){
   if(!G.night&&sv<-0.08){G.night=true;log(G.wood>0?'Cae la noche. Todos vuelven a la fogata':'Cae la noche y no hay madera para el fuego','bad')}
   else if(G.night&&sv>-0.01){G.night=false;G.day++;log('Amanece el día '+G.day,'good')}
   for(const b of G.bushes)if(!b.berries){b.regrow-=dt;if(b.regrow<=0){b.berries=true;setTex(b,TEX.bush)}}
-  for(const h of [...G.humans]){simHuman(h,dt);if(!h.dead){exposure(h,dt);if(h===G.sel)lookAround(h)}}
+  for(const h of [...G.humans]){simHuman(h,dt);if(!h.dead){exposure(h,dt);explore(h);if(h===G.sel)lookAround(h)}}
   const eat=G.humans.reduce((s,h)=>s+(h.child?0.018:0.034),0)*dt;
   G.food=Math.max(0,G.food-eat);
   if(G.night)G.wood=Math.max(0,G.wood-(G.stoneFire?0.035:0.07)*dt);
@@ -780,7 +814,7 @@ function updateSprites(now){
     } else if(e.kind==='tag'){e.d=e.host.d;e.r=e.host.r+e.host.th*U*e.host.size*0.95}
     else e.s.position.copy(e.d).multiplyScalar(e.r);
     if(e.kind==='tag')e.s.position.copy(e.d).multiplyScalar(e.r);
-    const vis=e.d.dot(camN)>hz;e.s.visible=vis;if(!vis)continue;
+    const vis=e.d.dot(camN)>hz&&(e.rev||e.kind==='human');e.s.visible=vis;if(!vis)continue;
     const sz=e.size*U*(e.kind==='world'?1+0.03*Math.sin(now/300):1);e.s.scale.set(e.tw*sz*e.sx,e.th*sz,1);e.s.center.y=1.5/e.th;
     tA.copy(e.s.position).project(camera);tC.copy(e.d).multiplyScalar(e.r+0.5).project(camera);
     e.s.material.rotation=-Math.atan2((tC.x-tA.x)*asp,tC.y-tA.y);
@@ -842,7 +876,7 @@ function frame(now){
   const rdt=Math.min(0.05,(now-last)/1000);last=now;
   if(playing&&!G.over)sim(rdt*G.speed);else{G.time+=rdt*0.5;computeSun()}
   updateCam(rdt);
-  sunLight.position.copy(sunDir).multiplyScalar(50);sunSprite.position.copy(sunDir).multiplyScalar(420);atmo.material.uniforms.sun.value.copy(sunDir);
+  sunLight.position.copy(sunDir).multiplyScalar(50);sunSprite.position.copy(sunDir).multiplyScalar(420);atmo.material.uniforms.sun.value.copy(sunDir);FOGU.uSun.value.copy(sunDir);FOGU.uTime.value=now/1000;
   updateSprites(now);updateParts(rdt);updatePops(now);hoverTip(now);
   if(now-hudT>200){hudT=now;hud()}
   renderer.render(scene,camera);
