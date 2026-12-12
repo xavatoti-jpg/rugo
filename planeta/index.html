@@ -38,6 +38,7 @@ button.on{background:var(--fire);color:#1a0f05}
 body.panel #log{display:none}
 #log .bad{color:#ff8f86}#log .good{color:#9be38a}#log .rare{color:var(--rare)}
 #selp{position:fixed;right:10px;bottom:10px;width:min(330px,calc(100vw - 20px));display:grid;gap:8px;justify-content:stretch}
+#boatB{background:#2f6fc2}
 #selp .row{display:flex;gap:8px}#selp .row button{flex:1}
 #selName{color:var(--pop);font-size:20px}
 #fightB{display:flex;align-items:center;gap:4px}#fightB:not(.on){opacity:.75}#fightB:not(.on) svg{filter:grayscale(1)}
@@ -115,6 +116,7 @@ body.panel #log{display:none}
   <div class="small" id="selGear"></div>
   <div id="expoBox" hidden><div class="small" id="expoLab">Cold</div><div class="bar"><i id="expoBar"></i></div></div>
   <div class="small hint">They keep working. Tap the ground to move them, a tree, rock or bush to work, or an animal to hunt. Tap them again to deselect. On PC: WASD or arrows.</div>
+  <button id="boatB" hidden>Board the boat</button>
   <div class="row"><button id="follow" class="on">Follow</button><button id="rel">Deselect</button></div>
 </div>
 
@@ -850,7 +852,7 @@ function placeBoat(){
       if(isWater(t)){if(a<ba){ba=a;best=G.village.clone().multiplyScalar(Math.cos(a+0.01)).addScaledVector(tg,Math.sin(a+0.01)).normalize()}break}}}
   if(!best){log('No shore found for the boat','bad');return false}
   G.boat=addSprite(TEX.boat,best,'boat',{name:'Boat'});G.boat.r=radiusAt(best);G.boatHome=best.clone();
-  log('The boat is ready! Select someone and walk them into the sea from any shore of the island','good');return true;
+  log('The boat is ready! Select someone and press Board the boat, or walk them into the sea','good');return true;
 }
 
 /* ================= simulación ================= */
@@ -920,7 +922,7 @@ function clickAt(x,y,type){
   if(!playing||G.over)return;
   const touch=type!=='mouse',rad=touch?34:26;
   const h=pickNear(G.humans,x,y,rad);
-  if(!h){const hut=pickNear(G.huts,x,y,rad);if(hut){openHouse();return}}
+  if(!h&&!(G.sel&&G.sel.manual)){const hut=pickNear(G.huts,x,y,rad);if(hut){openHouse();return}}
   if(h){if(h===G.sel)select(null);else select(h);return}
   const e=G.sel;
   const t=pickNear(G.res,x,y,rad),an=pickNear(G.animals,x,y,rad);
@@ -1035,6 +1037,11 @@ $('sleepB').addEventListener('click',()=>{if(G.sleeping)wakeAll();else sleepAll(
 $('closeB').addEventListener('click',()=>{$('build').hidden=true;$('buildB').classList.remove('open');syncPanels()});
 $('follow').addEventListener('click',()=>{G.follow=!G.follow;updSel()});
 $('rel').addEventListener('click',release);
+// camina a la orilla más cercana de la isla y se sube a la barca
+$('boatB').addEventListener('click',()=>{const e=G.sel;if(!e||!G.boat||G.boat.hidden||e.boat)return;takeControl(e);
+  let best=null,ba=9;for(let i=0;i<64;i++){const a0=i/64*Math.PI*2;const t=new V(Math.cos(a0),Math.sin(a0),0.3);t.addScaledVector(e.d,-t.dot(e.d)).normalize();
+    for(let a=0.004;a<0.5;a+=0.004){const q=e.d.clone().multiplyScalar(Math.cos(a)).addScaledVector(t,Math.sin(a)).normalize();if(isWater(q)){if(a<ba){ba=a;best=e.d.clone().multiplyScalar(Math.cos(a+0.01)).addScaledVector(t,Math.sin(a+0.01)).normalize()}break}}}
+  if(best){e.goal=best;e.act=null;G.follow=true;log(e.name+' walks to the shore to board the boat','good')}});
 let playing=false;
 $('play').addEventListener('click',()=>{$('title').hidden=true;playing=true;flyTo(G.village,16);log('Five people light the first campfire');setTimeout(()=>log('Your people work on their own. Tap someone to see them, or Build to buy things'),2500)});
 $('again').addEventListener('click',()=>{newGame();playing=true;flyTo(G.village,16);log('A new lineage begins')});
@@ -1047,6 +1054,7 @@ function hud(){$('pop').textContent=G.humans.length;$('cap').textContent='/ '+G.
   $('food').style.color=G.food<5?'var(--food)':'';$('wood').style.color=G.night&&G.wood<2?'var(--food)':'';
   const sig=[Math.floor(G.wood),Math.floor(G.stone),!!G.sel,G.sel&&G.sel.gear,!!G.boat,G.tools,G.stoneFire].join();if(sig!==lastSig&&!$('build').hidden){lastSig=sig;renderBuild()}
   if(!$('house').hidden)renderHouse();
+  {const e=G.sel;$('boatB').hidden=!(e&&G.boat&&!G.boat.hidden&&!e.boat&&!e.child&&e.d.angleTo(G.village)<OUT&&G.boat.d.angleTo(G.village)<OUT)}
   $('fightB').hidden=!G.humans.some(h=>h.gear.includes('s'));
   const Ld=G.leader;$('leader').textContent=Ld?Ld.name+' Lv '+Ld.lvl:'—';
   const e=G.sel;if(e){$('lvlLab').textContent='Level '+e.lvl+' · '+e.xp+'/'+xpNeed(e.lvl)+' xp';$('xpBar').style.width=(e.xp/xpNeed(e.lvl)*100)+'%';
