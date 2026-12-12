@@ -545,7 +545,7 @@ function killHuman(e,why){
   if(e.target&&e.target.res===e)e.target.res=null;
   freeWorker(e);
   G.humans=G.humans.filter(h=>h!==e);
-  if(e.boat&&G.boat){G.boat.d.copy(e.d);G.boat.r=radiusAt(G.boat.d);G.boat.hidden=false}
+  if(e.boat&&G.boat){G.boat.d.copy(G.boatHome);G.boat.r=radiusAt(G.boat.d);G.boat.hidden=false;setTimeout(()=>log('The boat drifted back to the island','good'),50)}
   if(e===G.sel){G.sel=null;select(null)}
   const gd=freeSpot(G.village,0.06,0.12,0.012,G.ents.filter(o=>o.kind==='grave'),30)||offsetDir(G.village,0.08);
   addSprite(TEX.grave,gd,'grave',{name:'Grave of '+e.name});
@@ -759,8 +759,10 @@ function tryMove(e,nd){
   const w=isWater(nd);
   if(!e.boat){
     if(!w){e.d.copy(nd);return true}
-    if(G.boat&&!G.boat.hidden&&G.boat.d.angleTo(nd)<0.03){e.boat=true;G.boat.hidden=true;e.d.copy(nd);log(e.name+' gets in the boat','good');updSel();return true}
-    if(!e.warned){e.warned=true;log(G.boat?'The boat is on another shore':'You need a boat to cross the water','bad')}
+    // con la barca en la isla, se sube desde cualquier orilla de la isla
+    const bt=G.boat,home=bt&&bt.d.angleTo(G.village)<OUT&&e.d.angleTo(G.village)<OUT;
+    if(bt&&!bt.hidden&&(home||bt.d.angleTo(nd)<0.06)){e.boat=true;bt.hidden=true;e.d.copy(nd);log(e.name+' gets in the boat','good');updSel();return true}
+    if(!e.warned){e.warned=true;log(!bt?'You need a boat to cross the water. Make one in Build':bt.hidden?'Someone else is using the boat':'The boat is on another shore. Tap the boat to walk there','bad')}
     return false;
   }
   if(w){e.d.copy(nd);return true}
@@ -847,8 +849,8 @@ function placeBoat(){
     for(let a=ISL*0.7;a<OUT;a+=0.008){const t=G.village.clone().multiplyScalar(Math.cos(a)).addScaledVector(tg,Math.sin(a)).normalize();
       if(isWater(t)){if(a<ba){ba=a;best=G.village.clone().multiplyScalar(Math.cos(a+0.01)).addScaledVector(tg,Math.sin(a+0.01)).normalize()}break}}}
   if(!best){log('No shore found for the boat','bad');return false}
-  G.boat=addSprite(TEX.boat,best,'boat',{name:'Boat'});G.boat.r=radiusAt(best);
-  log('The boat is ready on the shore! Select someone and walk them to it','good');return true;
+  G.boat=addSprite(TEX.boat,best,'boat',{name:'Boat'});G.boat.r=radiusAt(best);G.boatHome=best.clone();
+  log('The boat is ready! Select someone and walk them into the sea from any shore of the island','good');return true;
 }
 
 /* ================= simulación ================= */
