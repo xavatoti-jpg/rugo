@@ -315,6 +315,13 @@ const fireTex=(fr,lit)=>P(14,16,(set,r)=>{const LOG=['#3d2614','#6b4426','#8a5a3
     if(y<3&&r()<0.4)continue;const k=Math.abs(dx)/hw;set(x,y,(k<0.35&&t>0.3)?'#fff5b8':(k<0.7&&t>0.15)?'#ffb238':'#ff5a1f')}},20+fr);
 const FIRE=[0,1,2].map(f=>fireTex(f,true));TEX.fireOut=fireTex(0,false);
 TEX.crown=P(10,6,rows(['y...yy...y','yy.yyyy.yy','yyyyyyyyyy','yrryBByrry','yyyyyyyyyy','YYYYYYYYYY'],{y:'#ffd24a',Y:'#c9921c',r:'#e2453b',B:'#4fd1ff'}));
+/* ---------- insignia de nivel junto a cada humano ---------- */
+const FONT={L:['1..','1..','1..','1..','111'],v:['...','...','1.1','1.1','.1.'],0:['111','1.1','1.1','1.1','111'],1:['.1.','11.','.1.','.1.','111'],2:['111','..1','111','1..','111'],
+  3:['111','..1','.11','..1','111'],4:['1.1','1.1','111','..1','..1'],5:['111','1..','111','..1','111'],6:['111','1..','111','1.1','111'],7:['111','..1','.1.','.1.','.1.'],8:['111','1.1','111','1.1','111'],9:['111','1.1','111','..1','111']};
+const LVTEX={};
+function lvTex(n){if(LVTEX[n])return LVTEX[n];const txt='Lv'+n,w=txt.length*4+3,h=9;
+  return LVTEX[n]=P(w,h,set=>{for(let y=0;y<h;y++)for(let x=0;x<w;x++)set(x,y,y===0||y===h-1||x===0||x===w-1?'#3a3470':'#141230');
+    [...txt].forEach((c,i)=>FONT[c].forEach((row,y)=>[...row].forEach((ch,x)=>{if(ch==='1')set(2+i*4+x,2+y,c==='L'||c==='v'?'#a9a3c9':'#ffd166')})))},1)}
 /* ---------- animales: dos cuadros de animación cada uno ---------- */
 const ADEF={
   conejo:{pal:{w:'#ece6da',W:'#b9ae9b',p:'#f2a0b0',e:'#1a1326'},body:['........ww..','........wp..','.......wwww.','..wwwwwwwwew','.wwwwwwwwww.','wwwwwwwwWW..','.WWWWWWWW...'],legs:[['.ww...ww....'],['w.......ww..']]},
@@ -528,7 +535,8 @@ function addHut(first){const d=freeSpot(G.village,first?0.045:0.04,first?0.05:0.
 function newName(){const free=NAMES.filter(n=>!G.usedNames.has(n));const n=free.length?free[Math.floor(rnd()*free.length)]:NAMES[Math.floor(rnd()*NAMES.length)]+' '+(G.usedNames.size+1);G.usedNames.add(n);return n}
 function spawnHuman(d,child){
   const v=[Math.floor(rnd()*HAIR.length),Math.floor(rnd()*SKIN.length),Math.floor(rnd()*SHIRT.length),Math.floor(rnd()*PANTS.length)];
-  const e=addSprite(humanSet(v,'').nonestand,d,'human',{v,gear:'',set:humanSet(v,''),name:newName(),task:'idle',wait:rnd()*2,carry:null,child,age:0,anim:rnd(),walking:false,size:child?0.65:1,expo:0,hunger:rnd()*20,thirst:rnd()*20,fatigue:rnd()*15,lvl:1,xp:0,hp:hpFor(1),maxHp:hpFor(1)});
+  const e=addSprite(humanSet(v,'').nonestand,d,'human',{v,gear:'',set:humanSet(v,''),name:newName(),task:'idle',wait:rnd()*2,carry:null,child,age:0,anim:rnd(),walking:false,size:child?0.65:1,badge:null,expo:0,hunger:rnd()*20,thirst:rnd()*20,fatigue:rnd()*15,lvl:1,xp:0,hp:hpFor(1),maxHp:hpFor(1)});
+  e.badge=new THREE.Sprite(new THREE.SpriteMaterial({map:lvTex(1).t,alphaTest:0.5,depthTest:false}));e.badge.renderOrder=3;e.badgeLv=1;world.add(e.badge);
   G.humans.push(e);return e;
 }
 function setGear(e,g){if(!e.gear.includes(g))e.gear+=g;e.set=humanSet(e.v,e.gear)}
@@ -541,6 +549,7 @@ function killHuman(e,why){
   if(e===G.sel){G.sel=null;select(null)}
   const gd=freeSpot(G.village,0.06,0.12,0.012,G.ents.filter(o=>o.kind==='grave'),30)||offsetDir(G.village,0.08);
   addSprite(TEX.grave,gd,'grave',{name:'Grave of '+e.name});
+  if(e.badge){world.remove(e.badge);e.badge.material.dispose();e.badge=null}
   removeEnt(e);log(e.name+' '+why,'bad');
   if(G.leader===e){G.leader=null;updLeader()}
   if(!G.humans.length)gameOver(e.name+' '+why);
@@ -985,6 +994,12 @@ function updateSprites(now){
     if(e.flashT&&now<e.flashT){rr=1;gg*=0.35;bb*=0.35}
     e.s.material.color.setRGB(rr,gg,bb);
   }
+  // insignia "Lv N" al lado de la cabeza, en el espacio del sprite
+  for(const h of G.humans){const b=h.badge;if(!b)continue;b.visible=h.s.visible;if(!b.visible)continue;
+    if(h.badgeLv!==h.lvl){h.badgeLv=h.lvl;b.material.map=lvTex(h.lvl).t;b.material.needsUpdate=true}
+    const T=lvTex(h.lvl),k=0.65*h.size,sl=h.task==='sleep';
+    b.position.copy(h.s.position);b.material.rotation=h.s.material.rotation;b.scale.set(T.W*U*k,T.H*U*k,1);
+    b.center.set(-(sl?2:6.5)*h.size/(T.W*k),0.5-(h.boat?11:sl?5:15)*h.size/(T.H*k))}
   const ZA=new V(0,0,1),pul=1+0.08*Math.sin(now/180);
   const placeRing=o=>{const m=o.ring;if(!m)return;m.visible=o.s.visible&&!o.hidden;if(!m.visible)return;m.position.copy(o.d).multiplyScalar(radiusAt(o.d)+0.012);m.quaternion.setFromUnitVectors(ZA,o.d);m.scale.setScalar(pul*(o.kind==='human'?o.size:1))};
   for(const t of G.jobs){placeRing(t);if(t.worker)placeRing(t.worker)}
@@ -1031,7 +1046,7 @@ function hud(){$('pop').textContent=G.humans.length;$('cap').textContent='/ '+G.
   const sig=[Math.floor(G.wood),Math.floor(G.stone),!!G.sel,G.sel&&G.sel.gear,!!G.boat,G.tools,G.stoneFire].join();if(sig!==lastSig&&!$('build').hidden){lastSig=sig;renderBuild()}
   if(!$('house').hidden)renderHouse();
   $('fightB').hidden=!G.humans.some(h=>h.gear.includes('s'));
-  const Ld=G.leader;$('leader').textContent=Ld?Ld.name+' Nv '+Ld.lvl:'—';
+  const Ld=G.leader;$('leader').textContent=Ld?Ld.name+' Lv '+Ld.lvl:'—';
   const e=G.sel;if(e){$('lvlLab').textContent='Level '+e.lvl+' · '+e.xp+'/'+xpNeed(e.lvl)+' xp';$('xpBar').style.width=(e.xp/xpNeed(e.lvl)*100)+'%';
     $('hpLab').textContent='Health '+Math.ceil(e.hp)+'/'+e.maxHp;$('hpBar').style.width=Math.max(0,e.hp/e.maxHp*100)+'%';
     for(const [k,id,n] of [['hunger','hu','Hunger'],['thirst','th','Thirst'],['fatigue','fa','Tiredness']]){const v=Math.round(e[k]);$(id+'Lab').textContent=n+' '+v+'%';$(id+'Bar').style.width=v+'%';$(id+'Lab').style.color=v>=80?'#ff8f86':''}
