@@ -22,7 +22,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .tools input[type=range]{height:18px}
 .chip{background:var(--panel);border:2px solid var(--line);padding:6px 10px;display:flex;align-items:center;gap:8px;font-size:16px;box-shadow:0 3px 0 #000a}
 .chip b{font-weight:700;font-size:18px}
-.ico{width:12px;height:12px;display:inline-block;box-shadow:0 0 0 2px #000a}
+.ico{width:22px;height:22px;display:inline-block;flex:none;filter:drop-shadow(1px 1px 0 #000) drop-shadow(-1px 0 0 #000a)}.ico svg{display:block;width:100%;height:100%}
 .name{color:var(--dim)}
 #sun{width:14px;height:14px;border-radius:50%;background:#ffd166;box-shadow:0 0 8px #ffd166}
 #sun.night{background:#cfd6ff;box-shadow:inset -4px -1px 0 #3b3f78}
@@ -82,11 +82,11 @@ button.on{background:var(--fire);color:#1a0f05}
 <div id="top" class="hud">
   <div class="chip name" id="pname">Planeta</div>
   <div class="chip"><span id="sun"></span><span id="dayl">Día 1</span></div>
-  <div class="chip"><span class="ico" style="background:var(--pop)"></span><span class="lbl">Gente</span> <b id="pop">5</b><span class="small" id="cap">/ 6</span></div>
-  <div class="chip"><span class="ico" style="background:var(--food)"></span><span class="lbl">Comida</span> <b id="food">0</b></div>
-  <div class="chip"><span class="ico" style="background:var(--wood)"></span><span class="lbl">Madera</span> <b id="wood">0</b></div>
-  <div class="chip"><span class="ico" style="background:var(--stone)"></span><span class="lbl">Piedra</span> <b id="stone">0</b></div>
-  <div class="chip"><span class="ico" style="background:var(--rare)"></span><span class="lbl">Rarezas</span> <b id="rares">0</b><span class="small" id="raresT">/ 0</span></div>
+  <div class="chip"><span class="ico" data-icon="pop" aria-hidden="true"></span><span class="lbl">Gente</span> <b id="pop">5</b><span class="small" id="cap">/ 6</span></div>
+  <div class="chip"><span class="ico" data-icon="food" aria-hidden="true"></span><span class="lbl">Comida</span> <b id="food">0</b></div>
+  <div class="chip"><span class="ico" data-icon="wood" aria-hidden="true"></span><span class="lbl">Madera</span> <b id="wood">0</b></div>
+  <div class="chip"><span class="ico" data-icon="stone" aria-hidden="true"></span><span class="lbl">Piedra</span> <b id="stone">0</b></div>
+  <div class="chip"><span class="ico" data-icon="rare" aria-hidden="true"></span><span class="lbl">Rarezas</span> <b id="rares">0</b><span class="small" id="raresT">/ 0</span></div>
   <div class="chip tools">
     <div class="speeds" role="group" aria-label="Velocidad">
       <button data-s="0" aria-label="Pausa">II</button><button data-s="1" class="on">x1</button><button data-s="2">x2</button><button data-s="4">x4</button>
@@ -153,6 +153,17 @@ button.on{background:var(--fire);color:#1a0f05}
 <script>
 {
 const $ = id => document.getElementById(id);
+// iconos pixelados de los recursos (arriba)
+const ICONS={
+  pop:{rows:['...hhhh...','..hhhhhh..','..hssssh..','..sesses..','..ssssss..','...ssss...','.cccccccc.','ccCccccCcc','ccCccccCcc','ccCccccCcc'],pal:{h:'#5a3a1e',s:'#f1c7a1',e:'#1a1326',c:'#4f8fdc',C:'#3a6db0'}},
+  food:{rows:['.....gl...','....gg....','..rr.rrr..','.rRrrrrrr.','rRWrrrrrrr','rRrrrrrrrd','rrrrrrrrrd','.rrrrrrrd.','.rrrrrrdd.','..rd..dd..'],pal:{g:'#3f8f3a',l:'#7cc45a',r:'#e2453b',R:'#ff8d7a',W:'#ffd9d0',d:'#a8282a'}},
+  wood:{rows:['...bbbbbtoo.','..bBbbbtoyyo','..bbbbbtoyto','..BBBBBtoyyo','bbbbbbbbtoo.','bBbbbbbtoyyo','bbbbBbbtoyto','bbbbbbbtoyyo','BBBBBBBBtoo.','...........'],pal:{b:'#a06a36',B:'#6b4426',t:'#5b3720',o:'#e8c08a',y:'#c99a5c'}},
+  stone:{rows:['..........','...gggg...','..gWGGgg..','.gWGGggggd','gGGgggggdd','ggggggggdd','gggggggddd','.gggggddd.','..dddddd..','..........'],pal:{g:'#9aa0a8',G:'#b8bec6',W:'#e8edf3',d:'#5f646d'}},
+  rare:{rows:['..........','..pppppp..','.pWPPPPpp.','pPPPPPpppp','.pPPPpppp.','..pPpppp..','...pPpp...','....pp....','..........','..........'],pal:{p:'#9b4fd1',P:'#d48cff',W:'#f6e0ff'}},
+};
+document.querySelectorAll('[data-icon]').forEach(el=>{const ic=ICONS[el.dataset.icon],w=Math.max(...ic.rows.map(r=>r.length));
+  let r='';ic.rows.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ic.pal[ch])r+=`<rect x="${x}" y="${y}" width="1" height="1" fill="${ic.pal[ch]}"/>`}));
+  el.innerHTML=`<svg viewBox="0 0 ${w} 10" shape-rendering="crispEdges">${r}</svg>`});
 if (typeof THREE === 'undefined') {
   $('loading').textContent = 'No se pudo cargar el motor 3D. Revisa tu conexión y recarga.';
 } else {
