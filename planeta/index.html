@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Linaje</title>
-<meta name="claude:search" content="Linaje es un juego idle roguelike en el navegador: un pequeño planeta redondo flota en el espacio y cinco humanos pixelados viven en una isla. Giras el planeta 360 grados, marcas árboles y rocas para talar, construyes chozas, herramientas, ropa y una barca, y exploras otras tierras con frío, calor, especies raras y un único Árbol del Mundo. Cada partida genera un planeta al azar y el objetivo es que tu linaje no se extinga.">
+<title>Lineage</title>
+<meta name="claude:search" content="Lineage is an idle roguelike browser game: a tiny round planet floats in space and five pixel humans live on an island. They gather, hunt and build on their own while you spin the planet 360 degrees, buy houses, tools, swords, clothes and a boat, put your people to sleep, and explore lands with cold, heat, wild animals, rare species and a single World Tree. Every run makes a random planet, and the goal is to keep your lineage alive.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -35,16 +35,19 @@ button.on{background:var(--fire);color:#1a0f05}
 #buildB:hover{background:#ffa463}#buildB.open{background:var(--pop)}
 #log{position:fixed;left:10px;bottom:100px;display:grid;gap:4px;pointer-events:none;max-width:min(380px,70vw)}
 #log div{background:#000b;padding:4px 8px;font-size:15px;transition:opacity 1s}
+body.panel #log{display:none}
 #log .bad{color:#ff8f86}#log .good{color:#9be38a}#log .rare{color:var(--rare)}
 #selp{position:fixed;right:10px;bottom:10px;width:min(330px,calc(100vw - 20px));display:grid;gap:8px;justify-content:stretch}
 #selp .row{display:flex;gap:8px}#selp .row button{flex:1}
 #selName{color:var(--pop);font-size:20px}
 #selRole{color:var(--pop);font-size:13px;border:2px solid var(--pop);padding:0 4px}#selRole:empty{display:none}
 .stat{display:grid;grid-template-columns:max-content 1fr;align-items:center;gap:8px}.stat span{white-space:nowrap}
-#hpBar{background:#e2453b}#xpBar{background:#9be38a}
+#hpBar{background:#e2453b}#huBar{background:#ff9a3d}#thBar{background:#4fb0ff}#faBar{background:#9b7bff}#xpBar{background:#9be38a}
 .bar{height:10px;border:2px solid #000;background:#0008}.bar i{display:block;height:100%;width:0}
 #build{position:fixed;left:10px;bottom:100px;width:min(360px,calc(100vw - 20px));max-height:calc(100vh - 140px);overflow:auto;display:grid;gap:8px;justify-content:stretch;z-index:3}
-#build header{display:flex;justify-content:space-between;align-items:center}
+#build header,#house header{display:flex;justify-content:space-between;align-items:center}
+#house{position:fixed;left:10px;bottom:100px;width:min(300px,calc(100vw - 20px));display:grid;gap:8px;justify-content:stretch;z-index:3}#house h3{margin:0;font-size:20px;color:var(--pop)}
+#sleepB{background:#6b5bd6}
 #build h3{margin:0;font-size:20px;color:var(--pop)}
 .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;border-top:2px solid var(--line);padding-top:8px}
 .item b{font-size:17px}.item .small{grid-column:1}.item button{grid-row:1/4;grid-column:2}
@@ -69,77 +72,87 @@ button.on{background:var(--fire);color:#1a0f05}
 </style>
 </head>
 <body>
-<canvas id="c" aria-label="Planeta"></canvas>
+<canvas id="c" aria-label="Planet"></canvas>
 
 <div id="top" class="hud">
-  <div class="chip name" id="pname">Planeta</div>
-  <div class="chip"><span id="sun"></span><span id="dayl">Día 1</span></div>
-  <div class="chip"><span class="ico" data-icon="pop" aria-hidden="true"></span><span class="lbl">Gente</span> <b id="pop">5</b><span class="small" id="cap">/ 6</span></div>
-  <div class="chip"><span class="ico" data-icon="food" aria-hidden="true"></span><span class="lbl">Comida</span> <b id="food">0</b></div>
-  <div class="chip"><span class="ico" data-icon="wood" aria-hidden="true"></span><span class="lbl">Madera</span> <b id="wood">0</b></div>
-  <div class="chip"><span class="ico" data-icon="stone" aria-hidden="true"></span><span class="lbl">Piedra</span> <b id="stone">0</b></div>
-  <div class="chip"><span class="ico" data-icon="crown" aria-hidden="true"></span><span class="lbl">Líder</span> <b id="leader">—</b></div>
-  <div class="chip"><span class="ico" data-icon="rare" aria-hidden="true"></span><span class="lbl">Rarezas</span> <b id="rares">0</b><span class="small" id="raresT">/ 0</span></div>
+  <div class="chip name" id="pname">Planet</div>
+  <div class="chip"><span id="sun"></span><span id="dayl">Day 1</span></div>
+  <div class="chip"><span class="ico" data-icon="pop" aria-hidden="true"></span><span class="lbl">People</span> <b id="pop">5</b><span class="small" id="cap">/ 6</span></div>
+  <div class="chip"><span class="ico" data-icon="food" aria-hidden="true"></span><span class="lbl">Food</span> <b id="food">0</b></div>
+  <div class="chip"><span class="ico" data-icon="wood" aria-hidden="true"></span><span class="lbl">Wood</span> <b id="wood">0</b></div>
+  <div class="chip"><span class="ico" data-icon="stone" aria-hidden="true"></span><span class="lbl">Stone</span> <b id="stone">0</b></div>
+  <div class="chip"><span class="ico" data-icon="crown" aria-hidden="true"></span><span class="lbl">Leader</span> <b id="leader">—</b></div>
+  <div class="chip"><span class="ico" data-icon="rare" aria-hidden="true"></span><span class="lbl">Rarities</span> <b id="rares">0</b><span class="small" id="raresT">/ 0</span></div>
   <div class="chip tools">
-    <div class="speeds" role="group" aria-label="Velocidad">
-      <button data-s="0" aria-label="Pausa">II</button><button data-s="1" class="on">x1</button><button data-s="2">x2</button><button data-s="4">x4</button>
+    <div class="speeds" role="group" aria-label="Speed">
+      <button data-s="0" aria-label="Pause">II</button><button data-s="1" class="on">x1</button><button data-s="2">x2</button><button data-s="4">x4</button>
     </div>
-    <button id="home">Aldea</button>
+    <button id="home">Village</button>
   </div>
 </div>
 
 <div id="log"></div>
-<button id="buildB" aria-label="Construir"><svg viewBox="0 0 16 16" width="34" height="34" shape-rendering="crispEdges" aria-hidden="true">
+<button id="buildB" aria-label="Build"><svg viewBox="0 0 16 16" width="34" height="34" shape-rendering="crispEdges" aria-hidden="true">
   <rect x="7" y="6" width="2" height="9" fill="#8a5a32"/><rect x="8" y="6" width="1" height="9" fill="#6b4426"/>
   <rect x="3" y="2" width="10" height="4" fill="#9aa2ad"/><rect x="3" y="2" width="10" height="1" fill="#d0d6de"/><rect x="11" y="2" width="2" height="4" fill="#6c727a"/>
-  <rect x="2" y="3" width="1" height="2" fill="#9aa2ad"/></svg><span>Construir</span></button>
+  <rect x="2" y="3" width="1" height="2" fill="#9aa2ad"/></svg><span>Build</span></button>
 
 <div id="tip" hidden></div>
 <div id="pops"></div>
 
 <div id="selp" class="panel" hidden>
-  <div><b id="selName">Nombre</b> <span id="selRole"></span> <span class="small" id="selWhere"></span></div>
-  <div class="stat"><span class="small" id="lvlLab">Nivel 1</span><div class="bar"><i id="xpBar"></i></div></div>
-  <div class="stat"><span class="small" id="hpLab">Vida</span><div class="bar"><i id="hpBar"></i></div></div>
+  <div><b id="selName">Name</b> <span id="selRole"></span> <span class="small" id="selWhere"></span></div>
+  <div class="stat"><span class="small" id="lvlLab">Level 1</span><div class="bar"><i id="xpBar"></i></div></div>
+  <div class="stat"><span class="small" id="hpLab">Health</span><div class="bar"><i id="hpBar"></i></div></div>
+  <div class="stat"><span class="small" id="huLab">Hunger</span><div class="bar"><i id="huBar"></i></div></div>
+  <div class="stat"><span class="small" id="thLab">Thirst</span><div class="bar"><i id="thBar"></i></div></div>
+  <div class="stat"><span class="small" id="faLab">Tiredness</span><div class="bar"><i id="faBar"></i></div></div>
   <div class="small" id="selGear"></div>
-  <div id="expoBox" hidden><div class="small" id="expoLab">Frío</div><div class="bar"><i id="expoBar"></i></div></div>
-  <div class="small hint">Toca el suelo para caminar, un árbol, roca o arbusto para trabajar, o un animal para cazarlo. En PC: WASD o flechas.</div>
-  <div class="row"><button id="follow" class="on">Seguir</button><button id="rel">Soltar</button></div>
+  <div id="expoBox" hidden><div class="small" id="expoLab">Cold</div><div class="bar"><i id="expoBar"></i></div></div>
+  <div class="small hint">Tap the ground to walk, a tree, rock or bush to work, or an animal to hunt it. On PC: WASD or arrows.</div>
+  <div class="row"><button id="follow" class="on">Follow</button><button id="rel">Release</button></div>
+</div>
+
+<div id="house" class="panel" hidden>
+  <header><h3>House</h3><button id="closeH" aria-label="Close">X</button></header>
+  <span class="small" id="houseInfo"></span>
+  <button id="sleepB" class="go2">Sleep</button>
 </div>
 
 <div id="build" class="panel" hidden>
-  <header><h3>Construir</h3><button id="closeB" aria-label="Cerrar">X</button></header>
+  <header><h3>Build</h3><button id="closeB" aria-label="Close">X</button></header>
   <div id="blist"></div>
 </div>
 
 
 <div class="overlay" id="title">
   <div class="card">
-    <h1>Linaje</h1>
-    <p>Un planeta pequeño. Una isla. Cinco personas.<br>Que tu linaje no se extinga.</p>
+    <h1>Lineage</h1>
+    <p>A tiny planet. One island. Five people.<br>Keep your lineage alive.</p>
     <ul>
-      <li>Arrastra para girar el planeta, rueda o pellizco para acercar</li>
-      <li>Tu gente trabaja sola: recoge comida, tala, pica piedra y caza</li>
-      <li>Tú decides qué construir y a dónde explorar</li>
-      <li>Toca un árbol, roca o animal para que lo hagan primero</li>
-      <li>Toca a una persona para controlarla tú</li>
-      <li>Caza animales para subir de nivel: el más fuerte será el líder</li>
-      <li>Construye una barca para salir de la isla</li>
-      <li>Cuidado: sin ropa adecuada, el frío y el calor matan</li>
+      <li>Drag to spin the planet, scroll or pinch to zoom</li>
+      <li>Your people work on their own: they gather food, chop wood and mine stone</li>
+      <li>You decide what to build and where to explore</li>
+      <li>Tap a tree, rock or animal to make it a priority</li>
+      <li>Tap a person to control them and see their needs</li>
+      <li>Only people with a sword can hunt and fight. The strongest becomes the leader</li>
+      <li>Watch hunger, thirst and tiredness. Tap a house to put everyone to sleep</li>
+      <li>Build a boat to leave the island</li>
+      <li>Careful: without the right clothes, cold and heat kill</li>
     </ul>
-    <button class="go" id="play">Jugar</button>
-    <span class="small" id="loading">Cargando el planeta…</span>
+    <button class="go" id="play">Play</button>
+    <span class="small" id="loading">Loading the planet…</span>
   </div>
 </div>
 
 <div class="overlay" id="over" hidden>
   <div class="card">
-    <h2>Tu linaje se extinguió</h2>
+    <h2>Your lineage is gone</h2>
     <p id="overWhy"></p>
     <div class="stats">
-      <div><b id="sDays">0</b><span class="small">días</span></div>
-      <div><b id="sMax">0</b><span class="small">gente máxima</span></div>
-      <div><b id="sRare">0</b><span class="small">rarezas</span></div>
+      <div><b id="sDays">0</b><span class="small">days</span></div>
+      <div><b id="sMax">0</b><span class="small">peak population</span></div>
+      <div><b id="sRare">0</b><span class="small">rarities</span></div>
     </div>
     <button class="go" id="again">Nuevo planeta</button>
   </div>
@@ -162,7 +175,7 @@ document.querySelectorAll('[data-icon]').forEach(el=>{const ic=ICONS[el.dataset.
   let r='';ic.rows.forEach((row,y)=>[...row].forEach((ch,x)=>{if(ic.pal[ch])r+=`<rect x="${x}" y="${y}" width="1" height="1" fill="${ic.pal[ch]}"/>`}));
   el.innerHTML=`<svg viewBox="0 0 ${w} 10" shape-rendering="crispEdges">${r}</svg>`});
 if (typeof THREE === 'undefined') {
-  $('loading').textContent = 'No se pudo cargar el motor 3D. Revisa tu conexión y recarga.';
+  $('loading').textContent = 'Could not load the 3D engine. Check your connection and reload.';
 } else {
 const V = THREE.Vector3;
 const R = 10, U = 0.016, DAY = 90;
@@ -286,6 +299,8 @@ const TEX={
   boat:P(20,16,set=>{for(let y=0;y<12;y++)set(9,y,'#5b3720');for(let y=1;y<11;y++)for(let x=10;x<=10+(y-1)*0.8;x++)set(x,y,x<12?'#ffffff':'#e6dcc4');
     rows(['O..................O','OooooooooooooooooooO','.OoOoOoOoOoOoOoOoOO.','..OOOOOOOOOOOOOOOO..'],{o:'#9a6232',O:'#6b4022'},0,12)(set)}),
   tag:P(8,8,set=>{for(let i=0;i<7;i++)set(i+1,7-i,'#8a5a32');for(const [x,y] of [[4,1],[5,0],[6,0],[5,1]])set(x,y,'#e8edf3');for(const [x,y] of [[6,1],[7,1],[6,2]])set(x,y,'#9aa2ad')}),
+  spring:P(18,10,(set,r)=>{for(let y=0;y<10;y++)for(let x=0;x<18;x++){const dx=(x+0.5-9)/9,dy=(y+0.5-5)/5,d=dx*dx+dy*dy;if(d>1)continue;
+    set(x,y,d>0.72?(r()<0.5?'#8a9099':'#6c727a'):d>0.55?'#2f6fc2':(x+y)%5===0?'#bfe8ff':'#4f9ae0')}},16),
   marker:P(7,4,rows(['yyyyyyy','.yyyyy.','..yyy..','...y...'],{y:'#ffd166'})),
 };
 const fireTex=(fr,lit)=>P(14,16,(set,r)=>{const LOG=['#3d2614','#6b4426','#8a5a32'];
@@ -306,12 +321,12 @@ const ADEF={
 };
 const ATEX={};for(const id in ADEF){const a=ADEF[id];ATEX[id]=a.legs.map(l=>{const all=[...a.body,...l],w=Math.max(...all.map(r=>r.length));return P(w,all.length,rows(all,a.pal),id.length)})}
 const ANIMALS={
-  conejo:{name:'Conejo',hp:2,atk:0,xp:4,food:3,speed:0.04,mode:'flee',size:0.85},
-  jabali:{name:'Jabalí',hp:7,atk:1,xp:12,food:7,speed:0.034,mode:'defend',size:1},
-  ciervo:{name:'Ciervo',hp:5,atk:0,xp:10,food:10,speed:0.046,mode:'flee',size:1.1},
-  lobo:{name:'Lobo',hp:9,atk:2,xp:25,food:5,speed:0.04,mode:'hunt',size:1},
-  oso:{name:'Oso',hp:22,atk:4,xp:60,food:16,speed:0.03,mode:'hunt',size:1.3,rate:1.6},
-  escorpion:{name:'Escorpión gigante',hp:12,atk:3,xp:35,food:4,speed:0.034,mode:'hunt',size:1},
+  conejo:{name:'Rabbit',hp:2,atk:0,xp:4,food:3,speed:0.04,mode:'flee',size:0.85},
+  jabali:{name:'Boar',hp:7,atk:1,xp:12,food:7,speed:0.034,mode:'defend',size:1},
+  ciervo:{name:'Deer',hp:5,atk:0,xp:10,food:10,speed:0.046,mode:'flee',size:1.1},
+  lobo:{name:'Wolf',hp:9,atk:2,xp:25,food:5,speed:0.04,mode:'hunt',size:1},
+  oso:{name:'Bear',hp:22,atk:4,xp:60,food:16,speed:0.03,mode:'hunt',size:1.3,rate:1.6},
+  escorpion:{name:'Giant scorpion',hp:12,atk:3,xp:35,food:4,speed:0.034,mode:'hunt',size:1},
 };
 // humanos (12 de ancho, centrados en un lienzo de 20)
 const HEAD=['....hhhh....','...hhhhhH...','..hhhhhhhH..','..hhhsssHH..','..hhssseS...','...sssssS...','....SsS.....','...ccccCC...','..cccccCCC..','.scccccCCCs.','.sccccccCCs.','.s.ccccCC.s.','...bbbbbb...'];
@@ -333,7 +348,10 @@ function humanSet(v,gear){
   const pal={h:hair,H:dark(hair,0.7),s:SKIN[v[1]],S:dark(SKIN[v[1]],0.82),e:'#1a1326',c:shirt,C:dark(shirt,0.72),b:'#3b2a1e',p:PANTS[v[3]],P:dark(PANTS[v[3]],0.72),f:'#2a1d16',
     l:'#b07a42',L:'#7a4e26',r:'#e2453b',R:'#ff8d7a',k:'#8a5a2b',g:'#9aa0a8',G:'#6c727a',o:'#9a6232',O:'#6b4022',Z:'#e8f0ff'};
   const set={};
-  for(const l in LOAD)for(const g in LEGS)set[l+g]=P(20,22,s=>{rows(LOAD[l],pal,4,1)(s);rows([...HEAD,...LEGS[g]],pal,4,3)(s)});
+  const sword=gear.includes('s');
+  // espada colgada a la cintura (lado izquierdo)
+  const belt=s=>{if(!sword)return;s(3,12,'#7a4e26');s(3,13,'#7a4e26');s(2,14,'#ffd166');s(3,14,'#ffd166');s(4,14,'#ffd166');for(let y=15;y<21;y++)s(3,y,y===20?'#9aa2ad':'#e8edf3')};
+  for(const l in LOAD)for(const g in LEGS)set[l+g]=P(20,22,s=>{rows(LOAD[l],pal,4,1)(s);rows([...HEAD,...LEGS[g]],pal,4,3)(s);belt(s)});
   set.sleep=P(20,22,rows(SLEEP,pal,0,22-SLEEP.length));
   // trabajar: brazo derecho con herramienta arriba (1) y abajo (2)
   const body=HEAD.map((r,i)=>i>=9&&i<=11?r.slice(0,10)+'.'+r.slice(11):r);
@@ -345,21 +363,23 @@ function humanSet(v,gear){
     pick2:[[S,[[15,12],[16,13]]],[HND,[[17,13],[18,12],[19,12]]],[MET,[[19,9],[19,10],[19,11],[18,9]]],[MD,[[19,13],[19,14],[19,15]]]],
     hand1:[[S,[[15,12],[16,13],[17,14]]]],
     hand2:[[S,[[15,12],[16,12],[17,12]]],['#e2453b',[[18,12]]]],
+    sword1:[[S,[[15,11],[15,10],[16,9]]],['#ffd166',[[15,8],[17,8]]],[HND,[[16,8]]],['#e8edf3',[[16,7],[17,6],[17,5],[18,4],[18,3],[19,2]]]],
+    sword2:[[S,[[15,12],[16,12]]],['#ffd166',[[17,11],[17,13]]],[HND,[[17,12]]],['#e8edf3',[[18,12],[19,12]]]],
   };
   for(const k in TOOL)set[k]=P(20,22,s=>{rows([...body,...LEGS.stand],pal,4,3)(s);for(const [c,pts] of TOOL[k])for(const [x,y] of pts)s(x,y,c)});
   set.boat=P(20,18,s=>{rows(HEAD.slice(0,11),pal,4,3)(s);rows(HULL,pal,0,14)(s)});
   return humanTex[k]=set;
 }
 const SPECIES=[
-  {id:'cerezo',name:'Cerezo rosado',tex:'cherry',biomes:[B.FOREST,B.GRASS],yld:{wood:3,food:5}},
-  {id:'palmera',name:'Palmera de coco',tex:'palm',biomes:[B.BEACH,B.DESERT],yld:{food:6,wood:2}},
-  {id:'pinoazul',name:'Pino azul',tex:'bluepine',biomes:[B.TUNDRA,B.SNOW],yld:{wood:8}},
-  {id:'seta',name:'Seta gigante',tex:'mushroom',biomes:[B.FOREST,B.GRASS],yld:{food:9}},
-  {id:'cristal',name:'Árbol de cristal',tex:'crystal',biomes:[B.ROCK,B.SNOW,B.TUNDRA],yld:{stone:14}},
+  {id:'cerezo',name:'Pink cherry tree',tex:'cherry',biomes:[B.FOREST,B.GRASS],yld:{wood:3,food:5}},
+  {id:'palmera',name:'Coconut palm',tex:'palm',biomes:[B.BEACH,B.DESERT],yld:{food:6,wood:2}},
+  {id:'pinoazul',name:'Blue pine',tex:'bluepine',biomes:[B.TUNDRA,B.SNOW],yld:{wood:8}},
+  {id:'seta',name:'Giant mushroom',tex:'mushroom',biomes:[B.FOREST,B.GRASS],yld:{food:9}},
+  {id:'cristal',name:'Crystal tree',tex:'crystal',biomes:[B.ROCK,B.SNOW,B.TUNDRA],yld:{stone:14}},
   {id:'baobab',name:'Baobab',tex:'baobab',biomes:[B.DESERT,B.GRASS],yld:{wood:12}},
-  {id:'cactusflor',name:'Cactus en flor',tex:'cactusFlower',biomes:[B.DESERT],yld:{food:6}},
+  {id:'cactusflor',name:'Flowering cactus',tex:'cactusFlower',biomes:[B.DESERT],yld:{food:6}},
 ];
-const RES_NAME={wood:'madera',stone:'piedra',food:'comida'};
+const RES_NAME={wood:'wood',stone:'stone',food:'food'};
 
 /* ================= escena ================= */
 const canvas=$('c');
@@ -426,13 +446,13 @@ function reveal(d,rad){
   const a=G.revA.array,v=G.vdir;let ch=false;
   for(let i=0,j=0;i<a.length;i++,j+=3){if(a[i]>=1)continue;const dt=v[j]*d.x+v[j+1]*d.y+v[j+2]*d.z;if(dt<=co)continue;const k=Math.min(1,(dt-co)/(ci-co));if(k>a[i]){a[i]=k;ch=true}}
   if(ch)G.revA.needsUpdate=true;
-  for(const e of G.ents)if(!e.rev&&e.d.dot(d)>co){e.rev=true;if(e.rare&&!G.seenRare){G.seenRare=true;log('Algo raro asoma entre la neblina…','rare')}}
+  for(const e of G.ents)if(!e.rev&&e.d.dot(d)>co){e.rev=true;if(e.rare&&!G.seenRare){G.seenRare=true;log('Something rare peeks through the fog…','rare')}}
 }
 // cada humano despeja la neblina a su alrededor
 function explore(h){if(!h.boat&&h.d.angleTo(G.village)<ISL-0.08)return;
   if(h.lastRev&&h.d.angleTo(h.lastRev)<0.03)return;h.lastRev=h.d.clone();
   const before=G.reveals.length;reveal(h.d,h.boat?0.17:0.13);
-  if(!G.fogHint&&h.d.angleTo(G.village)>ISL+0.1){G.fogHint=true;log('Explorando: la neblina se despeja por donde pasa tu gente','good')}}
+  if(!G.fogHint&&h.d.angleTo(G.village)>ISL+0.1){G.fogHint=true;log('Exploring: the fog clears wherever your people go','good')}}
 
 function newGame(){
   if(world){scene.remove(world);world.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose()}else if(o.isSprite)o.material.dispose()})}
@@ -442,8 +462,8 @@ function newGame(){
   const village=VIL.clone();
   G={ents:[],humans:[],res:[],bushes:[],huts:[],rares:[],chests:[],fire:null,food:16,wood:6,stone:0,time:0,day:1,night:false,speed:1,
      birthT:0,starveT:0,coldT:0,maxPop:5,over:false,village,cap:0,boat:null,sel:null,follow:true,landed:0,autoCut:true,tools:false,stoneFire:false,
-     blessed:false,jobs:[],jobT:0,animals:[],leader:null,animT:0,found:new Set(),speciesN:0,usedNames:new Set(),
-     name:'Planeta '+[0,1].map(()=>SYL[Math.floor(rnd()*SYL.length)]).join('').replace(/^./,c=>c.toUpperCase())+'-'+(1+Math.floor(rnd()*9))};
+     blessed:false,sleeping:false,jobs:[],jobT:0,animals:[],leader:null,animT:0,found:new Set(),speciesN:0,usedNames:new Set(),
+     name:'Planet '+[0,1].map(()=>SYL[Math.floor(rnd()*SYL.length)]).join('').replace(/^./,c=>c.toUpperCase())+'-'+(1+Math.floor(rnd()*9))};
   // malla
   const geo=new THREE.IcosahedronGeometry(1,40),pos=geo.attributes.position,n=pos.count,col=new Float32Array(n*3),cache=new Map();
   for(let i=0;i<n;i+=3){const c=new V();
@@ -459,17 +479,18 @@ function newGame(){
   initFog(geo);
   G.planet=new THREE.Mesh(geo,fogMaterial());world.add(G.planet);
   // isla: fogata, choza, árboles básicos, rocas y arbustos
-  G.fire=addSprite(FIRE[0],village.clone(),'fire',{name:'Fogata'});
+  G.fire=addSprite(FIRE[0],village.clone(),'fire',{name:'Campfire'});
   addHut(true);
+  G.spring=addSprite(TEX.spring,freeSpot(village,0.05,0.075,0.02,[G.fire,...G.huts],60)||offsetDir(village,0.06),'spring',{name:'Spring'});
   const taken=[G.fire,...G.huts];
-  for(let i=0;i<30;i++){const d=freeSpot(village,0.05,ISL*0.8,0.02,taken);if(d){const b=addSprite(TEX.bush,d,'bush',{name:'Arbusto de bayas',berries:true,regrow:0});G.bushes.push(b);taken.push(b)}}
-  for(let i=0;i<16;i++){const d=freeSpot(village,0.07,ISL*0.9,0.025,taken);if(d){const o=addSprite(TEX.rock,d,'res',{name:'Roca',hp:4,yld:{stone:2},island:true,size:1.1});G.res.push(o);taken.push(o)}}
-  for(let i=0;i<70;i++){const d=freeSpot(village,0.08,ISL*0.95,0.018,taken);if(d){const p=rnd()<0.5;const o=addSprite(p?TEX.pine:TEX.oak,d,'res',{name:p?'Pino':'Roble',hp:3,yld:{wood:2},island:true});G.res.push(o);taken.push(o)}}
+  for(let i=0;i<30;i++){const d=freeSpot(village,0.05,ISL*0.8,0.02,taken);if(d){const b=addSprite(TEX.bush,d,'bush',{name:'Berry bush',berries:true,regrow:0});G.bushes.push(b);taken.push(b)}}
+  for(let i=0;i<16;i++){const d=freeSpot(village,0.07,ISL*0.9,0.025,taken);if(d){const o=addSprite(TEX.rock,d,'res',{name:'Rock',hp:4,yld:{stone:2},island:true,size:1.1});G.res.push(o);taken.push(o)}}
+  for(let i=0;i<70;i++){const d=freeSpot(village,0.08,ISL*0.95,0.018,taken);if(d){const p=rnd()<0.5;const o=addSprite(p?TEX.pine:TEX.oak,d,'res',{name:p?'Pine':'Oak',hp:3,yld:{wood:2},island:true});G.res.push(o);taken.push(o)}}
   // resto del planeta: árboles comunes
   for(let i=0;i<5000;i++){const d=randDir();if(d.angleTo(village)<OUT)continue;const h=heightAt(d);if(h<0.035)continue;const b=biome(d,h),r=rnd();let t=null;
     if(b===B.FOREST&&r<0.55)t=rnd()<0.5?'oak':'pine';else if(b===B.GRASS&&r<0.1)t='oak';else if(b===B.TUNDRA&&r<0.25)t='snowpine';else if(b===B.ROCK&&r<0.06)t='rock';else if(b===B.DESERT&&r<0.05)t='cactus';
     if(!t)continue;
-    const info={oak:['Roble',{wood:2}],pine:['Pino',{wood:2}],snowpine:['Pino nevado',{wood:3}],rock:['Roca',{stone:3}],cactus:['Cactus',{food:1,wood:1}]}[t];
+    const info={oak:['Oak',{wood:2}],pine:['Pine',{wood:2}],snowpine:['Snowy pine',{wood:3}],rock:['Rock',{stone:3}],cactus:['Cactus',{food:1,wood:1}]}[t];
     G.res.push(addSprite(TEX[t],d,'res',{name:info[0],hp:3,yld:info[1]}))}
   // rarezas: cada especie elegida vive en un solo lugar del planeta
   const pool=[...SPECIES].sort(()=>rnd()-0.5).slice(0,5);
@@ -479,9 +500,9 @@ function newGame(){
       G.rares.push(G.res[G.res.push(addSprite(TEX[sp.tex],d,'res',{name:sp.name,hp:3,yld:sp.yld,rare:sp.id,size:1.1}))-1]);i++}}
   // el árbol más raro del mundo: solo existe uno
   for(let t=0;t<6000;t++){const d=randDir();if(d.angleTo(village)<OUT+0.15||!isLand(d))continue;
-    G.worldTree=addSprite(TEX.world,d,'world',{name:'Árbol del Mundo',size:1.4});G.speciesN++;break}
+    G.worldTree=addSprite(TEX.world,d,'world',{name:'World Tree',size:1.4});G.speciesN++;break}
   // cofres
-  for(let i=0,t=0;i<6&&t<5000;t++){const d=randDir();if(d.angleTo(village)<OUT+0.05||!isLand(d))continue;G.chests.push(addSprite(TEX.chest,d,'chest',{name:'Cofre misterioso'}));i++}
+  for(let i=0,t=0;i<6&&t<5000;t++){const d=randDir();if(d.angleTo(village)<OUT+0.05||!isLand(d))continue;G.chests.push(addSprite(TEX.chest,d,'chest',{name:'Mystery chest'}));i++}
   // animales: conejos y jabalíes en la isla, fieras en otras tierras
   for(let i=0;i<8;i++){const d=freeSpot(village,0.06,ISL*0.85,0.01,[]);if(d)spawnAnimal('conejo',d)}
   for(let i=0;i<3;i++){const d=freeSpot(village,0.1,ISL*0.85,0.01,[]);if(d)spawnAnimal('jabali',d)}
@@ -498,11 +519,11 @@ function newGame(){
   setSpeed(1);select(null);renderBuild();
 }
 function addHut(first){const d=freeSpot(G.village,first?0.045:0.04,first?0.05:0.11,0.03,[G.fire,...G.huts],60);if(!d)return false;
-  G.huts.push(addSprite(TEX.hut,d,'hut',{name:'Choza',size:1.25}));G.cap+=first?6:4;return true}
+  G.huts.push(addSprite(TEX.hut,d,'hut',{name:'House',size:1.25}));G.cap+=first?6:4;return true}
 function newName(){const free=NAMES.filter(n=>!G.usedNames.has(n));const n=free.length?free[Math.floor(rnd()*free.length)]:NAMES[Math.floor(rnd()*NAMES.length)]+' '+(G.usedNames.size+1);G.usedNames.add(n);return n}
 function spawnHuman(d,child){
   const v=[Math.floor(rnd()*HAIR.length),Math.floor(rnd()*SKIN.length),Math.floor(rnd()*SHIRT.length),Math.floor(rnd()*PANTS.length)];
-  const e=addSprite(humanSet(v,'').nonestand,d,'human',{v,gear:'',set:humanSet(v,''),name:newName(),task:'idle',wait:rnd()*2,carry:null,child,age:0,anim:rnd(),walking:false,size:child?0.65:1,expo:0,lvl:1,xp:0,hp:hpFor(1),maxHp:hpFor(1)});
+  const e=addSprite(humanSet(v,'').nonestand,d,'human',{v,gear:'',set:humanSet(v,''),name:newName(),task:'idle',wait:rnd()*2,carry:null,child,age:0,anim:rnd(),walking:false,size:child?0.65:1,expo:0,hunger:rnd()*20,thirst:rnd()*20,fatigue:rnd()*15,lvl:1,xp:0,hp:hpFor(1),maxHp:hpFor(1)});
   G.humans.push(e);return e;
 }
 function setGear(e,g){if(!e.gear.includes(g))e.gear+=g;e.set=humanSet(e.v,e.gear)}
@@ -513,7 +534,7 @@ function killHuman(e,why){
   G.humans=G.humans.filter(h=>h!==e);
   if(e===G.sel){if(e.boat&&G.boat){G.boat.d.copy(e.d);G.boat.r=radiusAt(G.boat.d);G.boat.hidden=false}select(null)}
   const gd=freeSpot(G.village,0.06,0.12,0.012,G.ents.filter(o=>o.kind==='grave'),30)||offsetDir(G.village,0.08);
-  addSprite(TEX.grave,gd,'grave',{name:'Tumba de '+e.name});
+  addSprite(TEX.grave,gd,'grave',{name:'Grave of '+e.name});
   removeEnt(e);log(e.name+' '+why,'bad');
   if(G.leader===e){G.leader=null;updLeader()}
   if(!G.humans.length)gameOver(e.name+' '+why);
@@ -528,16 +549,16 @@ function startJob(t){
   t.marked=true;t.col=col;t.worker=null;t.ring=makeRing(col,(t.kind==='animal'?0.11:0.16)*t.size);
   t.tag=addSprite(TEX.tag,t.d,'tag',{size:1.1});t.tag.host=t;t.tag.s.material.color.set(col);
   G.jobs.push(t);const h=assignJobs(t);
-  log(h?h.name+' va a '+jobVerb(t)+(/a$/.test(t.name)?' esa ':' ese ')+t.name.toLowerCase():'Nadie está libre: lo harán cuando alguien termine');
+  log(h?h.name+' will '+jobVerb(t)+' that '+t.name.toLowerCase():'Nobody is free: it will be done when someone finishes');
 }
 function endJob(t){t.marked=false;G.jobs=G.jobs.filter(j=>j!==t);dropRing(t);
   const h=t.worker;t.worker=null;if(h){h.job=null;dropRing(h);if(h.target===t&&(h.task==='go'||h.task==='hunt')){t.res=null;h.task='idle';h.wait=0.3}}
   if(t.tag&&!t.dead){removeEnt(t.tag);t.tag=null}}
-const jobVerb=t=>t.kind==='animal'?'cazar':t.yld.stone?'picar':'talar';
+const jobVerb=t=>t.kind==='animal'?'hunt':t.yld.stone?'mine':'chop';
 function freeWorker(h){const t=h.job;if(!t)return;h.job=null;dropRing(h);if(t.worker===h)t.worker=null;if(t.res===h)t.res=null}
 function assignJobs(only){let got=null;
   for(const t of G.jobs){if(t.dead||(t.worker&&!t.worker.dead))continue;if(only&&t!==only)continue;
-    const pool=G.humans.filter(h=>!h.child&&!h.job&&h!==G.sel&&!h.dead);if(!pool.length)break;
+    const pool=G.humans.filter(h=>!h.child&&!h.job&&h!==G.sel&&!h.dead&&(t.kind!=='animal'||h.gear.includes('s')));if(!pool.length)continue;
     pool.sort((a,b)=>{const pa=(a.task==='idle'||a.task==='wander'?0:a.task==='go'&&a.target&&a.target.kind==='bush'?0.05:0.3),pb=(b.task==='idle'||b.task==='wander'?0:b.task==='go'&&b.target&&b.target.kind==='bush'?0.05:0.3);return a.d.angleTo(t.d)+pa-(b.d.angleTo(t.d)+pb)});
     const h=pool[0];h.job=t;t.worker=h;h.ring=makeRing(t.col,0.1);got=h;
     if(h.task==='idle'||h.task==='wander'||h.task==='go'){if(h.target&&h.target.res===h)h.target.res=null;decide(h)}}
@@ -552,6 +573,8 @@ function step(d,t,a){const ang=d.angleTo(t);if(ang<=a){d.copy(t);return true}tA.
 const workTime=base=>base*(G.tools?0.6:1)*(G.leader?0.85:1);
 function decide(e){
   e.target=null;
+  if(e.thirst>55&&G.spring){e.task='drink';e.goal=beside(G.spring,e.d);return}
+  if(e.hunger>55&&G.food>=2){e.task='eat';e.goal=offsetDir(G.village,0.012+rnd()*0.015);return}
   if(!e.child){
     const food=()=>nearest(G.bushes,e.d,o=>o.berries&&!o.res,ISL*1.05);
     if(e.job&&!e.job.dead&&(!e.job.res||e.job.res===e)){const t=e.job;t.res=e;e.target=t;if(t.kind==='animal'){e.task='hunt';return}e.task='go';e.goal=beside(t,e.d);return}
@@ -560,7 +583,7 @@ function decide(e){
     const mat=st=>nearest(G.res,e.d,o=>!o.res&&!o.marked&&o.island&&!!o.yld.stone===st,ISL*1.05);
     const mats=()=>mat(wantStone)||mat(!wantStone);
     const hunters=G.humans.filter(h=>h.task==='hunt').length;
-    if(hunters<2&&rnd()<(hungry?0.35:0.12)){const a=nearest(G.animals,e.d,o=>!o.res&&!o.marked&&o.sp.mode!=='hunt',ISL*0.95);
+    if(e.gear.includes('s')&&hunters<2&&rnd()<(hungry?0.35:0.12)){const a=nearest(G.animals,e.d,o=>!o.res&&!o.marked&&o.sp.mode!=='hunt',ISL*0.95);
       if(a){a.res=e;e.target=a;e.task='hunt';e.chase=G.time;return}}
     const t=hungry||rnd()<0.4?(food()||mats()):(mats()||food());
     if(t){t.res=e;e.target=t;e.task='go';e.goal=beside(t,e.d);return}
@@ -603,24 +626,38 @@ function harvestRaw(e,t){
   t.hp--;const y={...t.yld};if(t.hp<=0){removeEnt(t);G.res=G.res.filter(x=>x!==t)}return y;
 }
 function simHuman(e,dt){
-  if(e.child){e.age+=dt;if(e.age>DAY*0.6){e.child=false;e.size=1;log(e.name+' ya es adulto','good')}}
+  if(e.child){e.age+=dt;if(e.age>DAY*0.6){e.child=false;e.size=1;log(e.name+' is now an adult','good')}}
   if(e===G.sel){simPlayer(e,dt);return}
-  const sp=(e.child?0.026:0.036)*dt;e.walking=false;
-  if(G.night&&e.task!=='sleep'&&e.task!=='toSleep'){if(e.target&&e.target.res===e)e.target.res=null;e.target=null;e.goal=offsetDir(G.village,0.012+rnd()*0.022);e.task='toSleep'}
-  if(!G.night&&e.task==='sleep'){e.task='idle';e.wait=rnd()*2}
+  const sp=(e.child?0.026:0.036)*dt*tiredK(e);e.walking=false;
+  if(G.sleeping&&e.task!=='sleep'&&e.task!=='toSleep'){if(e.target&&e.target.res===e)e.target.res=null;e.target=null;e.goal=offsetDir(G.village,0.012+rnd()*0.022);e.task='toSleep'}
+  if(!G.sleeping&&(e.task==='sleep'||e.task==='toSleep')){e.task='idle';e.wait=rnd()*1.5}
   switch(e.task){
     case 'idle':e.wait-=dt;if(e.wait<=0)decide(e);break;
     case 'wander':e.walking=true;if(step(e.d,e.goal,sp)){e.task='idle';e.wait=1+rnd()*3}break;
     case 'go':{const t=e.target;if(!t||t.dead||(t.kind==='bush'&&!t.berries)||(t.kind==='res'&&!G.autoCut&&!t.marked)){if(t&&t.res===e)t.res=null;e.task='idle';e.wait=0.5;break}
       e.walking=true;if(step(e.d,e.goal,sp)){e.task='work';e.wait=workTime(t.kind==='bush'?1.6:2.8)}break}
-    case 'work':e.wait-=dt;if(e.wait<=0){const t=e.target;t.res=null;e.carry=t.dead?null:harvest(e,t);e.task='return';e.goal=offsetDir(G.village,0.01+rnd()*0.015)}break;
+    case 'work':e.wait-=dt*tiredK(e);if(e.wait<=0){const t=e.target;t.res=null;e.carry=t.dead?null:harvest(e,t);e.task='return';e.goal=offsetDir(G.village,0.01+rnd()*0.015)}break;
     case 'hunt':{const a=e.target;
       if(!a||a.dead||a.d.angleTo(G.village)>ISL*1.15||(e.job!==a&&(e.chase?G.time-e.chase>25:a.d.angleTo(e.d)>0.06))){e.chase=0;if(a&&a.res===e)a.res=null;e.target=null;e.task='idle';e.wait=0.4;break}
       if(e.d.angleTo(a.d)>0.016){e.walking=true;step(e.d,a.d,sp)}else fightTick(e,a,dt);break}
     case 'return':e.walking=true;if(step(e.d,e.goal,sp)){deliver(e);e.task='idle';e.wait=0.3}break;
+    case 'drink':e.walking=true;if(step(e.d,e.goal,sp)){drink(e);e.task='idle';e.wait=0.8}break;
+    case 'eat':e.walking=true;if(step(e.d,e.goal,sp)){deliver(e);eat(e);e.task='idle';e.wait=0.8}break;
     case 'toSleep':e.walking=true;if(step(e.d,e.goal,sp)){deliver(e);e.task='sleep'}break;
   }
 }
+const tiredK=e=>e.fatigue>=100?0.5:1;
+function eat(e){if(G.food<2||e.hunger<15)return false;const c=e.child?1.2:2.5;G.food=Math.max(0,G.food-c);e.hunger=Math.max(0,e.hunger-60);popMsg(e.d,e.r+0.3*e.size,'eats','#ff8d7a');return true}
+function drink(e){e.thirst=0;popMsg(e.d,e.r+0.3*e.size,'drinks','#7fc8ff')}
+function needs(h,dt){const sl=h.task==='sleep',k=(sl?0.4:1)*(h.child?0.6:1);
+  h.hunger=Math.min(100,h.hunger+dt*0.8*k);h.thirst=Math.min(100,h.thirst+dt*(h.gear.includes('h')?0.5:1)*k);
+  if(sl)h.fatigue=Math.max(0,h.fatigue-dt*(G.night?7:5));else h.fatigue=Math.min(100,h.fatigue+dt*0.7);
+  if(h.fatigue>=100&&!h.warnF){h.warnF=true;if(G.time-(G.warnFT||-99)>30){G.warnFT=G.time;log(h===G.sel?h.name+' is exhausted. Tap a house to sleep':'Your people are exhausted and work slower. Tap a house to sleep','bad')}}if(h.fatigue<60)h.warnF=false;
+  if(h.hunger>=100||h.thirst>=100){h.hp-=dt*0.4;if(!h.warnN){h.warnN=true;log(h.name+(h.hunger>=100?' is starving!':' is dying of thirst!'),'bad')}
+    if(h.hp<=0)killHuman(h,h.hunger>=100?'starved to death':'died of thirst')}else{h.warnN=false;if(h.hp<h.maxHp)h.hp=Math.min(h.maxHp,h.hp+dt*(sl||h.d.angleTo(G.village)<0.05?0.5:0.1))}}
+function sleepAll(){G.sleeping=true;if(G.sel&&!G.sel.boat&&G.sel.d.angleTo(G.village)<ISL*1.1)select(null);
+  log('Everyone goes to sleep. They will wake up when rested','good');renderHouse()}
+function wakeAll(why){G.sleeping=false;log(why||'Everyone wakes up','good');renderHouse()}
 function deliver(e){if(!e.carry)return;for(const k in e.carry)G[k]+=e.carry[k];e.carry=null}
 function carryKey(c){return !c?'none':c.wood?'wood':c.stone?'stone':'food'}
 
@@ -635,7 +672,7 @@ function simAnimal(a,dt){const S=a.sp;a.moving=false;a.atkT-=dt;a.tired-=dt;a.lo
   if(a.prey&&(a.prey.dead||a.prey.boat||a.d.angleTo(a.home)>0.16)){a.prey=null;a.goal=a.home.clone()}
   if(S.mode==='hunt'&&!a.prey&&a.look<=0){a.look=0.4;let best=null,bd=0.05;
     for(const h of G.humans){if(h.boat)continue;const d=h.d.angleTo(a.d);if(d<bd){bd=d;best=h}}
-    if(best&&best.d.angleTo(a.home)<0.15){a.prey=best;if(best===G.sel||!a.warned){a.warned=true;log('¡Un '+S.name.toLowerCase()+' ataca a '+best.name+'!','bad')}}}
+    if(best&&best.d.angleTo(a.home)<0.15){a.prey=best;if(best===G.sel||!a.warned){a.warned=true;log('A '+S.name.toLowerCase()+' attacks '+best.name+'!','bad')}}}
   if(a.prey){const h=a.prey;if(a.d.angleTo(h.d)>0.014)moveAnimal(a,h.d,S.speed*dt);else if(a.atkT<=0){a.atkT=S.rate||1.2;hurtHuman(h,S.atk,a)}return}
   if(S.mode==='flee'){
     if(a.fleeT>0){a.fleeT-=dt;const h=a.scare;if(h&&!h.dead){tA.copy(a.d).sub(h.d);if(tA.lengthSq()<1e-10)tA.copy(randDir());const to=a.d.clone().addScaledVector(tA.normalize(),0.05).normalize();moveAnimal(a,to,S.speed*dt)}return}
@@ -648,28 +685,30 @@ function fightTick(h,a,dt){h.fightT=G.time;h.foe=a;h.atkT=(h.atkT||0)-dt;if(h.at
   if(a.sp.mode!=='flee'&&!a.prey)a.prey=h;
   if(a.hp<=0)killAnimal(a,h)}
 function hurtHuman(h,dmg,a){h.hp-=dmg;h.flashT=performance.now()+180;popMsg(h.d,h.r+0.3*h.size,'-'+dmg,'#ff5a5a');
-  if(h.hp<=0){killHuman(h,'murió atacado por un '+a.sp.name.toLowerCase());return}
-  if(h===G.sel){if(!h.act&&!h.goal&&!Object.values(keys).some(Boolean)){h.act='hunt';h.target=a}}
+  if(h.hp<=0){killHuman(h,'was killed by a '+a.sp.name.toLowerCase());return}
+  const armed=h.gear.includes('s');
+  if(h===G.sel){if(armed&&!h.act&&!h.goal&&!Object.values(keys).some(Boolean)){h.act='hunt';h.target=a}}
+  else if(!armed){if(h.task!=='sleep'&&h.task!=='return'){if(h.target&&h.target.res===h)h.target.res=null;h.target=null;h.task='return';h.goal=offsetDir(G.village,0.012)}}
   else if(h.task!=='hunt'&&h.task!=='sleep'&&!h.child){if(h.target&&h.target.res===h)h.target.res=null;h.target=a;h.task='hunt';h.chase=0}}
 function killAnimal(a,h){removeEnt(a);G.animals=G.animals.filter(x=>x!==a);
   const got={food:a.sp.food};popText(a,got);h.carry=h.carry||{};for(const k in got)h.carry[k]=(h.carry[k]||0)+got[k];
-  log(h.name+' cazó un '+a.sp.name.toLowerCase()+' (+'+a.sp.xp+' exp)'+(h===G.sel?'. Lleva la carne a la fogata':''),'good');
+  log(h.name+' hunted a '+a.sp.name.toLowerCase()+' (+'+a.sp.xp+' xp)'+(h===G.sel?'. Take the meat to the campfire':''),'good');
   gainXp(h,a.sp.xp);
   if(h!==G.sel){h.target=null;h.task='return';h.goal=offsetDir(G.village,0.01+rnd()*0.015)}else h.act=null}
-function gainXp(h,x){h.xp+=x;popMsg(h.d,h.r+0.45*h.size,'+'+x+' exp','#9be38a',300);
+function gainXp(h,x){h.xp+=x;popMsg(h.d,h.r+0.45*h.size,'+'+x+' xp','#9be38a',300);
   while(h.xp>=xpNeed(h.lvl)){h.xp-=xpNeed(h.lvl);h.lvl++;h.maxHp=hpFor(h.lvl);h.hp=h.maxHp;
-    popMsg(h.d,h.r+0.5*h.size,'¡Nivel '+h.lvl+'!','#ffd24a',700);log('¡'+h.name+' sube a nivel '+h.lvl+'!','rare')}
+    popMsg(h.d,h.r+0.5*h.size,'Level '+h.lvl+'!','#ffd24a',700);log(h.name+' reached level '+h.lvl+'!','rare')}
   updLeader();updSel()}
 // el líder es quien tiene más nivel (mínimo nivel 2); en empate se queda el que ya lo era
 function updLeader(){let b=G.leader&&!G.leader.dead?G.leader:null;
   for(const h of G.humans)if(!h.child&&h.lvl>=2&&(!b||h.lvl>b.lvl||(!G.leader&&h.lvl===b.lvl&&h.xp>b.xp)))b=h;
   if(b!==G.leader){const old=G.leader;G.leader=b;
-    if(b)log(old&&!old.dead?'¡'+b.name+' supera a '+old.name+' y ahora es el líder!':'¡'+b.name+' es el líder del linaje! Con un líder la aldea trabaja más rápido','rare');updSel()}}
+    if(b)log(old&&!old.dead?b.name+' surpasses '+old.name+' and is now the leader!':b.name+' is the leader of the lineage! With a leader the village works faster','rare');updSel()}}
 // la isla se recupera: crecen árboles nuevos y aparecen rocas para que el trabajo nunca se acabe
 function regrowIsland(){const isl=G.res.filter(o=>o.island&&!o.dead),near=[...isl,...G.bushes,G.fire,...G.huts];
   const trees=isl.filter(o=>!o.yld.stone).length,rocks=isl.length-trees;
-  for(let i=0;i<(trees<55?2:0);i++){const d=freeSpot(G.village,0.08,ISL*0.95,0.018,near);if(d){const p=rnd()<0.5;const o=addSprite(p?TEX.pine:TEX.oak,d,'res',{name:p?'Pino':'Roble',hp:3,yld:{wood:2},island:true});G.res.push(o);near.push(o)}}
-  if(rocks<10){const d=freeSpot(G.village,0.07,ISL*0.9,0.025,near);if(d)G.res.push(addSprite(TEX.rock,d,'res',{name:'Roca',hp:4,yld:{stone:2},island:true,size:1.1}))}}
+  for(let i=0;i<(trees<55?2:0);i++){const d=freeSpot(G.village,0.08,ISL*0.95,0.018,near);if(d){const p=rnd()<0.5;const o=addSprite(p?TEX.pine:TEX.oak,d,'res',{name:p?'Pine':'Oak',hp:3,yld:{wood:2},island:true});G.res.push(o);near.push(o)}}
+  if(rocks<10){const d=freeSpot(G.village,0.07,ISL*0.9,0.025,near);if(d)G.res.push(addSprite(TEX.rock,d,'res',{name:'Rock',hp:4,yld:{stone:2},island:true,size:1.1}))}}
 function respawnAnimals(){const isl=G.animals.filter(a=>a.home.angleTo(G.village)<ISL);
   for(const [id,max] of [['conejo',6],['jabali',2]])if(isl.filter(a=>a.id===id).length<max){const d=freeSpot(G.village,ISL*0.5,ISL*0.85,0.01,[]);if(d)spawnAnimal(id,d)}}
 
@@ -681,31 +720,35 @@ function select(e){
   updSel();renderBuild();
 }
 function updSel(){const e=G.sel;if(!e)return;
-  $('selName').textContent=e.name+(e.child?' (niño)':'');$('selRole').textContent=e===G.leader?'Líder':'';
-  $('selWhere').textContent=e.boat?'navegando':e.d.angleTo(G.village)<ISL*1.1?'en la isla':'explorando';
-  const g=[];if(G.blessed)g.push('bendición del Árbol del Mundo');else{if(e.gear.includes('c'))g.push('abrigo');if(e.gear.includes('h'))g.push('sombrero y cantimplora')}
-  $('selGear').textContent=g.length?'Protección: '+g.join(', '):'Sin protección contra frío ni calor';
+  $('selName').textContent=e.name+(e.child?' (child)':'');$('selRole').textContent=e===G.leader?'Leader':'';
+  $('selWhere').textContent=e.boat?'sailing':e.d.angleTo(G.village)<ISL*1.1?'on the island':'exploring';
+  const g=[];if(G.blessed)g.push('World Tree blessing');else{if(e.gear.includes('c'))g.push('coat');if(e.gear.includes('h'))g.push('hat and canteen')}
+  $('selGear').textContent=(g.length?'Protection: '+g.join(', '):'No protection from cold or heat')+(e.gear.includes('s')?' · Sword':' · No sword');
   $('follow').classList.toggle('on',G.follow)}
+function renderHouse(){if(!G)return;const hs=G.humans;const avg=k=>hs.length?Math.round(hs.reduce((s,h)=>s+h[k],0)/hs.length):0;
+  $('houseInfo').textContent=(G.sleeping?'Your people are sleeping. ':'')+'Average tiredness '+avg('fatigue')+'% · hunger '+avg('hunger')+'% · thirst '+avg('thirst')+'%. Sleeping at night is faster.';
+  $('sleepB').textContent=G.sleeping?'Wake everyone up':'Sleep'}
+function openHouse(){$('build').hidden=true;$('buildB').classList.remove('open');$('house').hidden=false;syncPanels();renderHouse()}
 function release(){const e=G.sel;if(!e)return;
-  if(e.boat){log('Primero vuelve a tierra','bad');return}
-  if(e.d.angleTo(G.village)>ISL*1.2){log('Lleva a '+e.name+' de vuelta a la isla para soltarlo','bad');return}
+  if(e.boat){log('Get back on land first','bad');return}
+  if(e.d.angleTo(G.village)>ISL*1.2){log('Bring '+e.name+' back to the island to release them','bad');return}
   e.task='idle';e.wait=0.5;e.goal=null;e.act=null;select(null)}
 function tangentMove(e,fx,fy){const d=e.d,upv=tA.copy(camera.up);upv.addScaledVector(d,-upv.dot(d)).normalize();const rt=tB.crossVectors(upv,d);return new V().addScaledVector(upv,fy).addScaledVector(rt,fx).normalize()}
 function tryMove(e,nd){
   const w=isWater(nd);
   if(!e.boat){
     if(!w){e.d.copy(nd);return true}
-    if(G.boat&&!G.boat.hidden&&G.boat.d.angleTo(nd)<0.03){e.boat=true;G.boat.hidden=true;e.d.copy(nd);log(e.name+' sube a la barca','good');updSel();return true}
-    if(!e.warned){e.warned=true;log(G.boat?'La barca está en otra orilla':'Necesitas una barca para cruzar el agua','bad')}
+    if(G.boat&&!G.boat.hidden&&G.boat.d.angleTo(nd)<0.03){e.boat=true;G.boat.hidden=true;e.d.copy(nd);log(e.name+' gets in the boat','good');updSel();return true}
+    if(!e.warned){e.warned=true;log(G.boat?'The boat is on another shore':'You need a boat to cross the water','bad')}
     return false;
   }
   if(w){e.d.copy(nd);return true}
   G.boat.d.copy(e.d);G.boat.r=radiusAt(G.boat.d);G.boat.hidden=false;e.boat=false;e.d.copy(nd);
-  if(nd.angleTo(G.village)>OUT){G.landed++;log(G.landed===1?'¡'+e.name+' descubrió una tierra nueva!':e.name+' desembarca en tierra lejana','good')}
+  if(nd.angleTo(G.village)>OUT){G.landed++;log(G.landed===1?e.name+' discovered a new land!':e.name+' lands on a distant shore','good')}
   updSel();return true;
 }
 function simPlayer(e,dt){
-  const sp=(e.boat?0.075:e.child?0.03:0.042)*dt;e.walking=false;
+  const sp=(e.boat?0.075:e.child?0.03:0.042)*dt*tiredK(e);e.walking=false;
   const kx=(keys.d?1:0)-(keys.a?1:0),ky=(keys.w?1:0)-(keys.s?1:0);
   if(kx||ky){e.goal=null;e.act=null;G.follow=true;const nd=e.d.clone().addScaledVector(tangentMove(e,kx,ky),sp).normalize();if(tryMove(e,nd))e.walking=true}
   else if(e.act==='hunt'){const a=e.target;
@@ -717,18 +760,20 @@ function simPlayer(e,dt){
   else if(e.act){const t=e.target;
     if(!t||t.dead||(t.kind==='bush'&&!t.berries))e.act=null;
     else{e.wait-=dt;if(e.wait<=0){const got=harvest(e,t);e.carry=e.carry||{};for(const k in got)e.carry[k]=(e.carry[k]||0)+got[k];e.act=null;
-      log(e.name+' consiguió '+Object.entries(got).map(([k,v])=>v+' de '+RES_NAME[k]).join(' y ')+'. Llévalo a la fogata')}}}
+      log(e.name+' got '+Object.entries(got).map(([k,v])=>v+' '+RES_NAME[k]).join(' and ')+'. Take it to the campfire')}}}
   if(e.walking)e.warned=false;
-  if(e.carry&&!e.boat&&e.d.angleTo(G.village)<0.035){deliver(e);log('Entregado en la fogata','good')}
+  if(e.carry&&!e.boat&&e.d.angleTo(G.village)<0.035){deliver(e);log('Delivered to the campfire','good')}
+  if(!e.boat&&e.hunger>30&&e.d.angleTo(G.village)<0.035)eat(e);
+  if(!e.boat&&e.thirst>20&&G.spring&&e.d.angleTo(G.spring.d)<0.03)drink(e);
   for(const c of G.chests)if(!c.dead&&c.d.angleTo(e.d)<0.02)openChest(c);
-  if(G.worldTree&&!G.blessed&&e.d.angleTo(G.worldTree.d)<0.03){G.blessed=true;discover('world','Árbol del Mundo');
-    log('La bendición del Árbol del Mundo protege a todo tu linaje del frío y del calor','rare');updSel()}
+  if(G.worldTree&&!G.blessed&&e.d.angleTo(G.worldTree.d)<0.03){G.blessed=true;discover('world','World Tree');
+    log('The World Tree blesses your whole lineage: cold and heat no longer hurt','rare');updSel()}
 }
-function discover(id,name){if(G.found.has(id))return;G.found.add(id);log('¡Rareza descubierta: '+name+'! ('+G.found.size+'/'+G.speciesN+')','rare')}
+function discover(id,name){if(G.found.has(id))return;G.found.add(id);log('Rarity discovered: '+name+'! ('+G.found.size+'/'+G.speciesN+')','rare')}
 function openChest(c){removeEnt(c);G.chests=G.chests.filter(x=>x!==c);const k=rnd();
-  if(k<0.35){G.food+=15;log('Un cofre con provisiones: +15 comida','good')}
-  else if(k<0.65){G.wood+=10;G.stone+=8;log('Un cofre con herramientas: +10 madera, +8 piedra','good')}
-  else{const h=spawnHuman(offsetDir(G.village,0.015),false);G.cap=Math.max(G.cap,G.humans.length);log('¡'+h.name+', un superviviente perdido, se unió a tu linaje y llegó a la aldea!','good')}}
+  if(k<0.35){G.food+=15;log('A chest full of supplies: +15 food','good')}
+  else if(k<0.65){G.wood+=10;G.stone+=8;log('A chest of materials: +10 wood, +8 stone','good')}
+  else{const h=spawnHuman(offsetDir(G.village,0.015),false);G.cap=Math.max(G.cap,G.humans.length);log(h.name+', a lost survivor, joined your lineage and reached the village!','good')}}
 
 /* ================= frío y calor ================= */
 function exposure(e,dt){
@@ -737,71 +782,71 @@ function exposure(e,dt){
   const safe=!z||G.blessed||(z==='cold'&&e.gear.includes('c'))||(z==='hot'&&e.gear.includes('h'));
   if(safe){e.expo=Math.max(0,e.expo-dt/8);e.warnedZ=false;return}
   e.expo+=dt/25;e.lastZone=z;
-  if(!e.warnedZ&&e.expo>0.2){e.warnedZ=true;log(z==='cold'?'¡'+e.name+' se está congelando! Sácalo del frío o hazle un abrigo':'¡'+e.name+' se está asando! Sácalo del calor o hazle un sombrero','bad')}
-  if(e.expo>=1)killHuman(e,z==='cold'?'murió congelado':'murió de calor');
+  if(!e.warnedZ&&e.expo>0.2){e.warnedZ=true;log(z==='cold'?e.name+' is freezing! Get them out of the cold or make a coat':e.name+' is overheating! Get them out of the heat or make a hat','bad')}
+  if(e.expo>=1)killHuman(e,z==='cold'?'froze to death':'died of heat');
 }
 // rarezas: se descubren al acercarse
 function lookAround(e){for(const r of G.rares)if(!r.dead&&!G.found.has(r.rare)&&r.d.angleTo(e.d)<0.06)discover(r.rare,r.name);
-  if(G.worldTree&&!G.seenWorld&&G.worldTree.d.angleTo(e.d)<0.08){G.seenWorld=true;log('¿Qué es ese brillo dorado? Acércate más…','rare')}}
+  if(G.worldTree&&!G.seenWorld&&G.worldTree.d.angleTo(e.d)<0.08){G.seenWorld=true;log('What is that golden glow? Get closer…','rare')}}
 
 /* ================= construir ================= */
 const BUILD=[
-  {id:'hut',name:'Choza',desc:'+4 de espacio para que nazca más gente',cost:{wood:12,stone:6}},
-  {id:'tools',name:'Herramientas de piedra',desc:'Talar, picar y recoger 40% más rápido',cost:{wood:6,stone:8},done:()=>G.tools},
-  {id:'fire',name:'Fogata de piedra',desc:'De noche gasta la mitad de madera',cost:{wood:4,stone:10},done:()=>G.stoneFire},
-  {id:'boat',name:'Barca',desc:'Para cruzar el mar y explorar otras tierras',cost:{wood:20,stone:10},done:()=>!!G.boat},
-  {id:'coat',name:'Abrigo',desc:'Protege del frío a la persona seleccionada',cost:{wood:8,stone:4},sel:'c'},
-  {id:'hat',name:'Sombrero y cantimplora',desc:'Protege del calor a la persona seleccionada',cost:{wood:6,stone:6},sel:'h'},
+  {id:'hut',name:'House',desc:'+4 room so more people can be born',cost:{wood:12,stone:6}},
+  {id:'tools',name:'Stone tools',desc:'Chop, mine and gather 40% faster',cost:{wood:6,stone:8},done:()=>G.tools},
+  {id:'fire',name:'Stone campfire',desc:'Burns half the wood at night',cost:{wood:4,stone:10},done:()=>G.stoneFire},
+  {id:'boat',name:'Boat',desc:'Cross the sea and explore other lands',cost:{wood:20,stone:10},done:()=>!!G.boat},
+  {id:'coat',name:'Coat',desc:'Protects the selected person from cold',cost:{wood:8,stone:4},sel:'c'},
+  {id:'sword',name:'Sword',desc:'Lets the selected person hunt and fight',cost:{wood:4,stone:8},sel:'s'},
+  {id:'hat',name:'Hat and canteen',desc:'Protects the selected person from heat and halves thirst',cost:{wood:6,stone:6},sel:'h'},
 ];
 const afford=c=>Object.entries(c).every(([k,v])=>G[k]>=v);
 function renderBuild(){
   if(!G)return;
   $('blist').innerHTML=BUILD.map(b=>{const done=b.done&&b.done(),need=b.sel&&!G.sel,has=b.sel&&G.sel&&G.sel.gear.includes(b.sel);
     const cost=Object.entries(b.cost).map(([k,v])=>`<span class="${G[k]>=v?'':'no'}">${v} ${RES_NAME[k]}</span>`).join('');
-    const note=done?'Ya lo tienes':need?'Selecciona a una persona primero':has?'Ya lo lleva puesto':'';
+    const note=done?'Already built':need?'Select a person first':has?'Already has it':'';
     return `<div class="item"><b>${b.name}</b><span class="small">${b.desc}</span><div class="cost">${cost}</div>${note?`<span class="small">${note}</span>`:''}
-      <button data-b="${b.id}" ${done||need||has||!afford(b.cost)?'disabled':''}>Hacer</button></div>`}).join('');
+      <button data-b="${b.id}" ${done||need||has||!afford(b.cost)?'disabled':''}>Make</button></div>`}).join('');
 }
 $('blist').addEventListener('click',ev=>{const id=ev.target.dataset&&ev.target.dataset.b;if(!id)return;const b=BUILD.find(x=>x.id===id);if(!afford(b.cost))return;
-  if(b.sel&&G.sel&&G.sel.d.angleTo(G.village)>ISL*1.1){log('La ropa se hace en la aldea: trae a '+G.sel.name+' de vuelta','bad');return}
+  if(b.sel&&G.sel&&G.sel.d.angleTo(G.village)>ISL*1.1){log('Gear is made in the village: bring '+G.sel.name+' back','bad');return}
   if(id==='boat'&&!placeBoat())return;
-  if(id==='hut'&&!addHut(false)){log('No hay espacio para otra choza','bad');return}
+  if(id==='hut'&&!addHut(false)){log('No room for another house','bad');return}
   for(const k in b.cost)G[k]-=b.cost[k];
-  if(id==='hut')log('Se construyó una choza (+4 de espacio)','good');
-  if(id==='tools'){G.tools=true;log('Herramientas de piedra listas: todos trabajan más rápido','good')}
-  if(id==='fire'){G.stoneFire=true;log('La fogata ahora tiene un anillo de piedra','good')}
-  if(id==='coat'){setGear(G.sel,'c');log(G.sel.name+' tiene un abrigo para el frío','good');updSel()}
-  if(id==='hat'){setGear(G.sel,'h');log(G.sel.name+' tiene sombrero y cantimplora para el calor','good');updSel()}
+  if(id==='hut')log('A house was built (+4 room)','good');
+  if(id==='tools'){G.tools=true;log('Stone tools ready: everyone works faster','good')}
+  if(id==='fire'){G.stoneFire=true;log('The campfire now has a stone ring','good')}
+  if(id==='coat'){setGear(G.sel,'c');log(G.sel.name+' has a coat for the cold','good');updSel()}
+  if(id==='sword'){setGear(G.sel,'s');log(G.sel.name+' now carries a sword and can hunt','good');updSel()}
+  if(id==='hat'){setGear(G.sel,'h');log(G.sel.name+' has a hat and canteen for the heat','good');updSel()}
   renderBuild()});
 function placeBoat(){
   let best=null,ba=9;
   for(let i=0;i<48;i++){const dir=offsetDir(G.village,0.5);const tg=dir.sub(tA.copy(G.village).multiplyScalar(dir.dot(G.village))).normalize();
     for(let a=ISL*0.7;a<OUT;a+=0.008){const t=G.village.clone().multiplyScalar(Math.cos(a)).addScaledVector(tg,Math.sin(a)).normalize();
       if(isWater(t)){if(a<ba){ba=a;best=G.village.clone().multiplyScalar(Math.cos(a+0.01)).addScaledVector(tg,Math.sin(a+0.01)).normalize()}break}}}
-  if(!best){log('No se encontró orilla para la barca','bad');return false}
-  G.boat=addSprite(TEX.boat,best,'boat',{name:'Barca'});G.boat.r=radiusAt(best);
-  log('¡Barca lista en la orilla! Selecciona a alguien y llévalo hasta ella','good');return true;
+  if(!best){log('No shore found for the boat','bad');return false}
+  G.boat=addSprite(TEX.boat,best,'boat',{name:'Boat'});G.boat.r=radiusAt(best);
+  log('The boat is ready on the shore! Select someone and walk them to it','good');return true;
 }
 
 /* ================= simulación ================= */
 function sim(dt){
   G.time+=dt;computeSun();
   const sv=G.village.dot(sunDir);
-  if(!G.night&&sv<-0.08){G.night=true;log(G.wood>0?'Cae la noche. Todos vuelven a la fogata':'Cae la noche y no hay madera para el fuego','bad')}
-  else if(G.night&&sv>-0.01){G.night=false;G.day++;log('Amanece el día '+G.day,'good')}
+  if(!G.night&&sv<-0.08){G.night=true;log(G.wood>0?'Night falls. Tap a house when your people need to sleep':'Night falls and there is no wood for the fire','bad')}
+  else if(G.night&&sv>-0.01){G.night=false;G.day++;log('Day '+G.day+' begins','good')}
   for(const b of G.bushes)if(!b.berries){b.regrow-=dt;if(b.regrow<=0){b.berries=true;setTex(b,TEX.bush)}}
   for(const h of [...G.humans]){simHuman(h,dt);if(!h.dead){exposure(h,dt);explore(h);if(h===G.sel)lookAround(h)}
-    if(!h.dead&&h.hp<h.maxHp)h.hp=Math.min(h.maxHp,h.hp+dt*(h.task==='sleep'||h.d.angleTo(G.village)<0.05?0.5:0.1))}
+    if(!h.dead)needs(h,dt)}
+  if(G.sleeping){const z=G.humans.filter(h=>h.task==='sleep'||h.task==='toSleep');if(z.length&&z.every(h=>h.task==='sleep'&&h.fatigue<=0))wakeAll('Everyone is rested and back to work')}
   for(const a of [...G.animals])simAnimal(a,dt);
   G.animT+=dt;if(G.animT>25){G.animT=0;respawnAnimals();regrowIsland()}
-  const eat=G.humans.reduce((s,h)=>s+(h.child?0.018:0.034),0)*dt;
-  G.food=Math.max(0,G.food-eat);
   if(G.night)G.wood=Math.max(0,G.wood-(G.stoneFire?0.035:0.07)*dt);
   G.fireLit=!G.night||G.wood>0;
-  if(G.food<=0&&G.humans.length){G.starveT+=dt;if(G.starveT>10){G.starveT=0;killHuman(randomVictim(),'murió de hambre')}}else G.starveT=0;
-  if(G.night&&!G.fireLit&&G.humans.length){G.coldT+=dt;if(G.coldT>12){G.coldT=0;if(rnd()<0.45)killHuman(randomVictim(),'murió de frío en la noche')}}else G.coldT=0;
+  if(G.night&&!G.fireLit&&G.humans.length){G.coldT+=dt;if(G.coldT>12){G.coldT=0;if(rnd()<0.45)killHuman(randomVictim(),'froze in the night')}}else G.coldT=0;
   const adults=G.humans.filter(h=>!h.child).length;G.birthT+=dt;
-  if(G.birthT>24&&!G.night&&adults>=2&&G.humans.length<G.cap&&G.food>=10){G.birthT=0;G.food-=4;const b=spawnHuman(offsetDir(G.village,0.01),true);log('¡Nació '+b.name+'! Ya son '+G.humans.length,'good')}
+  if(G.birthT>24&&!G.night&&adults>=2&&G.humans.length<G.cap&&G.food>=10){G.birthT=0;G.food-=4;const b=spawnHuman(offsetDir(G.village,0.01),true);log(b.name+' was born! Now there are '+G.humans.length,'good')}
   G.jobT+=dt;if(G.jobT>0.5){G.jobT=0;assignJobs();for(const a of G.animals)a.rev=isRevealed(a.d)}
   G.maxPop=Math.max(G.maxPop,G.humans.length);
 }
@@ -845,27 +890,28 @@ canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',
 function zoom(f){cam.dist=clamp(R+(cam.dist-R)*f,MIN_D,48);cam.fly=null}
 canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(e.deltaY*0.0012))},{passive:false});
 const ray=new THREE.Raycaster();
-const LIFT={animal:0.08,human:0.15,res:0.22,bush:0.08,hut:0.2,fire:0.1,grave:0.08,boat:0.08,chest:0.08,world:0.4};
+const LIFT={spring:0.05,animal:0.08,human:0.15,res:0.22,bush:0.08,hut:0.2,fire:0.1,grave:0.08,boat:0.08,chest:0.08,world:0.4};
 function screenOf(e){tA.copy(e.d).multiplyScalar(e.r+(LIFT[e.kind]||0.1)*e.size).project(camera);return{x:(tA.x+1)/2*innerWidth,y:(1-tA.y)/2*innerHeight}}
 function pickNear(list,x,y,rad){let best=null,bd=rad;for(const o of list){if(!o.s.visible||o.dead||o.hidden)continue;const p=screenOf(o);const d=Math.hypot(p.x-x,p.y-y);if(d<bd){bd=d;best=o}}return best}
 function clickAt(x,y,type){
   if(!playing||G.over)return;
   const touch=type!=='mouse',rad=touch?34:26;
   const h=pickNear(G.humans,x,y,rad);
-  if(h){if(h!==G.sel){select(h);log('Ahora controlas a '+h.name)}return}
+  if(!h){const hut=pickNear(G.huts,x,y,rad);if(hut){openHouse();return}}
+  if(h){if(h!==G.sel){select(h);log('Now controlling '+h.name)}return}
   const e=G.sel;
   const t=pickNear(G.res,x,y,rad),an=pickNear(G.animals,x,y,rad);
   if(!e&&an){ // sin selección: marcar un animal para cazarlo
-    if(an.d.angleTo(G.village)>ISL*1.1){showTip(an,x,y);log('Está lejos: lleva a alguien para cazarlo','bad');return}
-    if(an.marked){endJob(an);log('Desmarcado')}else startJob(an);return}
+    if(an.d.angleTo(G.village)>ISL*1.1){showTip(an,x,y);log('Too far: take someone there to hunt it','bad');return}
+    if(an.marked){endJob(an);log('Unmarked')}else if(!G.humans.some(h=>h.gear.includes('s'))){showTip(an,x,y);log('Nobody has a sword. Select someone and make one in Build','bad')}else startJob(an);return}
   if(!e){ // sin selección: marcar árboles y rocas para talar
-    if(t){if(!t.island&&t.d.angleTo(G.village)>ISL*1.1){showTip(t,x,y);log('Esa está lejos: lleva a alguien para talarla','bad');return}
-      if(t.marked){endJob(t);log('Desmarcado')}else startJob(t)}
+    if(t){if(!t.island&&t.d.angleTo(G.village)>ISL*1.1){showTip(t,x,y);log('Too far: take someone there','bad');return}
+      if(t.marked){endJob(t);log('Unmarked')}else startJob(t)}
     else{const o=pickNear(G.ents,x,y,rad);if(o)showTip(o,x,y)}
     return}
   G.follow=true;e.warned=false;
   if(G.boat&&!G.boat.hidden&&pickNear([G.boat],x,y,rad)){e.goal=G.boat.d.clone();e.act=null;return}
-  if(an&&!e.boat){e.target=an;e.act='hunt';e.goal=null;return}
+  if(an&&!e.boat){if(!e.gear.includes('s')){log(e.name+' needs a sword to hunt. Make one in Build','bad');return}e.target=an;e.act='hunt';e.goal=null;return}
   if(!e.boat){const b=pickNear(G.bushes,x,y,rad);
     if(b&&b.berries){e.target=b;e.act='work';e.goal=beside(b,e.d);return}
     if(t){e.target=t;e.act='work';e.goal=beside(t,e.d);return}}
@@ -880,13 +926,15 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 
 /* ================= etiquetas ================= */
 function label(o){
-  if(o.kind==='human')return [o.name+(o.child?' (niño)':'')+' · Nv '+o.lvl+(o===G.leader?' · Líder':''),'Vida '+Math.ceil(o.hp)+'/'+o.maxHp+' · '+(o===G.sel?'La controlas tú':'Toca para controlar')];
+  if(o.kind==='human')return [o.name+(o.child?' (child)':'')+' · Lv '+o.lvl+(o===G.leader?' · Leader':''),'Hunger '+Math.round(o.hunger)+'% · Thirst '+Math.round(o.thirst)+'% · Tired '+Math.round(o.fatigue)+'%'];
   if(o.kind==='animal'){const m=o.sp.mode,near=o.d.angleTo(G.village)<ISL*1.1;
-    return [o.name+' · '+Math.max(0,o.hp)+'/'+o.maxHp+' vida',o.marked?(o.worker?o.worker.name+' va a cazarlo':'Esperando a alguien libre'):m==='hunt'?'¡Peligroso! Ataca a quien se acerque':m==='defend'?'Se defiende si lo atacas'+(near?' · Toca para cazar':''):'Huye si te acercas'+(near?' · Toca para cazar':'')]}
-  if(o.kind==='res'){if(o.rare&&!G.found.has(o.rare))return ['¿Una planta rara?','Acércate con alguien'];return [o.name,o.marked?(o.worker?o.worker.name+' va a '+(o.yld.stone?'picarla':'talarlo'):'Esperando a alguien libre'):o.island||o.d.angleTo(G.village)<ISL*1.1?'Toca para que lo hagan primero':'Lejos de la aldea']}
-  if(o.kind==='world')return G.found.has('world')?['Árbol del Mundo','Su bendición protege a tu linaje']:['Un brillo dorado','¿Qué será?'];
-  if(o.kind==='bush')return [o.berries?'Arbusto de bayas':'Arbusto sin bayas',o.berries?'Comida':'Volverá a dar fruto'];
+    return [o.name+' · '+Math.max(0,o.hp)+'/'+o.maxHp+' health',o.marked?(o.worker?o.worker.name+' will hunt it':'Waiting for someone with a sword'):m==='hunt'?'Dangerous! Attacks anyone nearby':m==='defend'?'Fights back if attacked'+(near?' · Tap to hunt':''):'Runs away if you get close'+(near?' · Tap to hunt':'')]}
+  if(o.kind==='res'){if(o.rare&&!G.found.has(o.rare))return ['A rare plant?','Get closer with someone'];return [o.name,o.marked?(o.worker?o.worker.name+' will '+(o.yld.stone?'mine':'chop')+' it':'Waiting for someone free'):o.island||o.d.angleTo(G.village)<ISL*1.1?'Tap to make it a priority':'Far from the village']}
+  if(o.kind==='world')return G.found.has('world')?['World Tree','Its blessing protects your lineage']:['A golden glow','What could it be?'];
+  if(o.kind==='bush')return [o.berries?'Berry bush':'Empty bush',o.berries?'Food':'It will grow back'];
   if(o.kind==='tag')return label(o.host);
+  if(o.kind==='hut')return ['House',G.sleeping?'Everyone is sleeping · tap to wake them':'Tap to sleep'];
+  if(o.kind==='spring')return ['Spring','Fresh water: your people drink here'];
   return [o.name||'',''];
 }
 let tipT=0;
@@ -906,7 +954,7 @@ function updateSprites(now){
       const sl=e.task==='sleep',legs=e.walking?(((now/170+e.anim*10)|0)%2?'w1':'w2'):'stand';
       const fighting=e.foe&&!e.foe.dead&&G.time-(e.fightT||-9)<0.5;
       const wt=fighting?e.foe:!e.boat&&(e.task==='work'||(e===G.sel&&e.act&&e.act!=='hunt'&&!e.goal))?e.target:null;
-      if(wt&&!wt.dead){const tool=fighting||wt.kind==='bush'?(fighting?'axe':'hand'):wt.yld&&wt.yld.stone?'pick':'axe',fr=((G.time*(fighting?3.3:2.6)+e.anim*7)|0)%2?1:2;
+      if(wt&&!wt.dead){const tool=fighting||wt.kind==='bush'?(fighting?'sword':'hand'):wt.yld&&wt.yld.stone?'pick':'axe',fr=((G.time*(fighting?3.3:2.6)+e.anim*7)|0)%2?1:2;
         setTex(e,e.set[tool+fr]);
         tB.copy(wt.d).multiplyScalar(wt.r).sub(e.s.position);const side=tB.dot(cr);if(Math.abs(side)>1e-4)e.sx=side>0?1:-1;
         if(fr===2&&e.lastFr===1)hit(wt,fighting?'fight':tool);e.lastFr=fr;
@@ -953,32 +1001,38 @@ function log(msg,kind){const d=document.createElement('div');d.textContent=msg;i
 function setSpeed(s){G.speed=s;document.querySelectorAll('[data-s]').forEach(b=>b.classList.toggle('on',+b.dataset.s===s))}
 document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>setSpeed(+b.dataset.s)));
 $('home').addEventListener('click',()=>{if(G.sel){G.follow=false;updSel()}flyTo(G.village,16)});
-$('buildB').addEventListener('click',()=>{$('build').hidden=!$('build').hidden;$('buildB').classList.toggle('open',!$('build').hidden);renderBuild()});
-$('closeB').addEventListener('click',()=>{$('build').hidden=true;$('buildB').classList.remove('open')});
+$('buildB').addEventListener('click',()=>{$('house').hidden=true;$('build').hidden=!$('build').hidden;syncPanels();$('buildB').classList.toggle('open',!$('build').hidden);renderBuild()});
+const syncPanels=()=>document.body.classList.toggle('panel',!$('house').hidden||!$('build').hidden);
+$('closeH').addEventListener('click',()=>{$('house').hidden=true;syncPanels()});
+$('sleepB').addEventListener('click',()=>{if(G.sleeping)wakeAll();else sleepAll()});
+$('closeB').addEventListener('click',()=>{$('build').hidden=true;$('buildB').classList.remove('open');syncPanels()});
 $('follow').addEventListener('click',()=>{G.follow=!G.follow;updSel()});
 $('rel').addEventListener('click',release);
 let playing=false;
-$('play').addEventListener('click',()=>{$('title').hidden=true;playing=true;flyTo(G.village,16);log('Cinco personas encienden la primera fogata');setTimeout(()=>log('Tu gente trabaja sola. Tú construyes, exploras, o tocas a alguien para controlarlo'),2500)});
-$('again').addEventListener('click',()=>{newGame();playing=true;flyTo(G.village,16);log('Un nuevo linaje comienza')});
-function gameOver(why){G.over=true;playing=false;$('overWhy').textContent=why+'. Era la última persona de '+G.name+'.';
+$('play').addEventListener('click',()=>{$('title').hidden=true;playing=true;flyTo(G.village,16);log('Five people light the first campfire');setTimeout(()=>log('Your people work on their own. You build, explore, or tap someone to control them'),2500)});
+$('again').addEventListener('click',()=>{newGame();playing=true;flyTo(G.village,16);log('A new lineage begins')});
+function gameOver(why){G.over=true;playing=false;$('overWhy').textContent=why+'. They were the last person on '+G.name+'.';
   $('sDays').textContent=G.day;$('sMax').textContent=G.maxPop;$('sRare').textContent=G.found.size;setTimeout(()=>{$('over').hidden=false},1200)}
 let hudT=0,lastSig='';
 function hud(){$('pop').textContent=G.humans.length;$('cap').textContent='/ '+G.cap;$('food').textContent=Math.floor(G.food);$('wood').textContent=Math.floor(G.wood);$('stone').textContent=Math.floor(G.stone);
   $('rares').textContent=G.found.size;$('raresT').textContent='/ '+G.speciesN;
-  $('dayl').textContent='Día '+G.day+' · '+(G.night?'Noche':'Día');$('sun').classList.toggle('night',G.night);
+  $('dayl').textContent='Day '+G.day+' · '+(G.night?'Night':'Day');$('sun').classList.toggle('night',G.night);
   $('food').style.color=G.food<5?'var(--food)':'';$('wood').style.color=G.night&&G.wood<2?'var(--food)':'';
   const sig=[Math.floor(G.wood),Math.floor(G.stone),!!G.sel,G.sel&&G.sel.gear,!!G.boat,G.tools,G.stoneFire].join();if(sig!==lastSig&&!$('build').hidden){lastSig=sig;renderBuild()}
+  if(!$('house').hidden)renderHouse();
   const Ld=G.leader;$('leader').textContent=Ld?Ld.name+' Nv '+Ld.lvl:'—';
-  const e=G.sel;if(e){$('lvlLab').textContent='Nivel '+e.lvl+' · '+e.xp+'/'+xpNeed(e.lvl)+' exp';$('xpBar').style.width=(e.xp/xpNeed(e.lvl)*100)+'%';
-    $('hpLab').textContent='Vida '+Math.ceil(e.hp)+'/'+e.maxHp;$('hpBar').style.width=Math.max(0,e.hp/e.maxHp*100)+'%';const show=e.expo>0.02;$('expoBox').hidden=!show;if(show){$('expoLab').textContent=(e.lastZone==='cold'?'Frío':'Calor')+' '+Math.round(e.expo*100)+'%';
+  const e=G.sel;if(e){$('lvlLab').textContent='Level '+e.lvl+' · '+e.xp+'/'+xpNeed(e.lvl)+' xp';$('xpBar').style.width=(e.xp/xpNeed(e.lvl)*100)+'%';
+    $('hpLab').textContent='Health '+Math.ceil(e.hp)+'/'+e.maxHp;$('hpBar').style.width=Math.max(0,e.hp/e.maxHp*100)+'%';
+    for(const [k,id,n] of [['hunger','hu','Hunger'],['thirst','th','Thirst'],['fatigue','fa','Tiredness']]){const v=Math.round(e[k]);$(id+'Lab').textContent=n+' '+v+'%';$(id+'Bar').style.width=v+'%';$(id+'Lab').style.color=v>=80?'#ff8f86':''}
+    const show=e.expo>0.02;$('expoBox').hidden=!show;if(show){$('expoLab').textContent=(e.lastZone==='cold'?'Cold':'Heat')+' '+Math.round(e.expo*100)+'%';
     $('expoBar').style.width=Math.min(100,e.expo*100)+'%';$('expoBar').style.background=e.lastZone==='cold'?'#7fc8ff':'#ff7a3d'}
-    $('selWhere').textContent=e.boat?'navegando':e.d.angleTo(G.village)<ISL*1.1?'en la isla':'explorando'}}
+    $('selWhere').textContent=e.boat?'sailing':e.d.angleTo(G.village)<ISL*1.1?'on the island':'exploring'}}
 
 function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 
 newGame();
-if(location.hash==='#dbg')window.dbg={get G(){return G},select,cam,camera,clickAt,startJob,flyTo,gainXp};
+if(location.hash==='#dbg')window.dbg={get G(){return G},select,cam,camera,clickAt,startJob,flyTo,gainXp,screenOf};
 cam.q.copy(qFor(G.village));rotateCam(300,0);
 $('loading').textContent='';
 let last=performance.now();
