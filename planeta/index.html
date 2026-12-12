@@ -58,6 +58,7 @@ button.on{background:var(--fire);color:#1a0f05}
 .item b{font-size:17px}.item .small{grid-column:1}.item button{grid-row:1/4;grid-column:2}
 .cost{display:flex;gap:10px;font-size:14px}.cost .no{color:var(--food)}
 .small{font-size:13px;color:var(--dim)}
+#pops div{position:fixed;left:0;top:0;pointer-events:none;font-weight:700;font-size:15px;text-shadow:2px 2px 0 #000,-1px -1px 0 #000;white-space:nowrap;z-index:2}
 #tip{position:fixed;pointer-events:none;background:#000d;border:2px solid var(--line);padding:3px 8px;font-size:15px;z-index:4;white-space:nowrap;transform:translate(-50%,-130%)}
 #tip span{display:block;font-size:13px;color:var(--dim)}
 .overlay{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 60%,#07061a00 0,#07061acc 70%);padding:20px;z-index:5}
@@ -103,6 +104,7 @@ button.on{background:var(--fire);color:#1a0f05}
   <rect x="2" y="3" width="1" height="2" fill="#9aa2ad"/></svg><span>Construir</span></button>
 
 <div id="tip" hidden></div>
+<div id="pops"></div>
 
 <div id="selp" class="panel" hidden>
   <div><b id="selName">Nombre</b> <span class="small" id="selWhere"></span></div>
@@ -306,6 +308,18 @@ function humanSet(v,gear){
   const set={};
   for(const l in LOAD)for(const g in LEGS)set[l+g]=P(20,22,s=>{rows(LOAD[l],pal,4,1)(s);rows([...HEAD,...LEGS[g]],pal,4,3)(s)});
   set.sleep=P(20,22,rows(SLEEP,pal,0,22-SLEEP.length));
+  // trabajar: brazo derecho con herramienta arriba (1) y abajo (2)
+  const body=HEAD.map((r,i)=>i>=9&&i<=11?r.slice(0,10)+'.'+r.slice(11):r);
+  const S=pal.s,HND='#7a4e26',MET='#b8c0ca',MD='#7d8590';
+  const TOOL={
+    axe1:[[S,[[15,11],[15,10],[16,9]]],[HND,[[16,8],[16,7],[17,6],[17,5],[17,4],[17,3]]],[MET,[[18,3],[18,4],[18,5],[19,3],[19,4]]],[MD,[[19,5],[16,3]]]],
+    axe2:[[S,[[15,12],[16,13]]],[HND,[[17,13],[18,12],[19,12]]],[MET,[[19,10],[19,11],[18,10],[18,13]]],[MD,[[19,13],[19,14]]]],
+    pick1:[[S,[[15,11],[15,10],[16,9]]],[HND,[[16,8],[16,7],[17,6],[17,5],[17,4],[17,3]]],[MET,[[15,3],[16,2],[17,2],[18,2]]],[MD,[[14,4],[19,3]]]],
+    pick2:[[S,[[15,12],[16,13]]],[HND,[[17,13],[18,12],[19,12]]],[MET,[[19,9],[19,10],[19,11],[18,9]]],[MD,[[19,13],[19,14],[19,15]]]],
+    hand1:[[S,[[15,12],[16,13],[17,14]]]],
+    hand2:[[S,[[15,12],[16,12],[17,12]]],['#e2453b',[[18,12]]]],
+  };
+  for(const k in TOOL)set[k]=P(20,22,s=>{rows([...body,...LEGS.stand],pal,4,3)(s);for(const [c,pts] of TOOL[k])for(const [x,y] of pts)s(x,y,c)});
   set.boat=P(20,18,s=>{rows(HEAD.slice(0,11),pal,4,3)(s);rows(HULL,pal,0,14)(s)});
   return humanTex[k]=set;
 }
@@ -445,12 +459,42 @@ function decide(e){
     const food=()=>nearest(G.bushes,e.d,o=>o.berries&&!o.res,ISL*1.05);
     const mat=()=>nearest(G.res,e.d,o=>!o.res&&(G.autoCut?o.island:o.marked),ISL*1.05);
     const t=rnd()*100<G.share?(food()||mat()):(mat()||food());
-    if(t){t.res=e;e.target=t;e.task='go';e.goal=t.d;return}
+    if(t){t.res=e;e.target=t;e.task='go';e.goal=beside(t,e.d);return}
   }
   const d=freeSpot(G.village,0.015,0.09,0,[],6);
   if(d){e.goal=d;e.task='wander'}else{e.task='idle';e.wait=1}
 }
+/* ---------- golpes: astillas, polvo y hojas ---------- */
+const dot=c=>P(2,2,s=>{s(0,0,c);s(1,0,c);s(0,1,c);s(1,1,c)},1,false);
+const PART={axe:['#c08a4a','#7a4e26','#4f9a43','#7cc45a'].map(dot),pick:['#c2c7cf','#8a9099','#5f646d','#e8edf3'].map(dot),hand:['#4f9a43','#e2453b','#7cc45a'].map(dot)};
+const parts=[];
+function hit(t,tool){
+  t.shake=0.18;if(!t.s.visible||parts.length>160)return;
+  const n=tool==="hand"?4:7,base=t.d.clone().multiplyScalar(t.r+(tool==='axe'?0.14:0.06)*t.size);
+  for(let i=0;i<n;i++){const tex=PART[tool][Math.floor(Math.random()*PART[tool].length)];
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex.t,alphaTest:0.3,transparent:true}));const sz=U*(3+Math.random()*2.5);s.scale.set(sz,sz,1);
+    s.position.copy(base);world.add(s);
+    const v=new V(Math.random()-0.5,Math.random()-0.5,Math.random()-0.5);v.addScaledVector(t.d,-v.dot(t.d)).normalize().multiplyScalar(0.25+Math.random()*0.35).addScaledVector(t.d,0.5+Math.random()*0.5);
+    parts.push({s,v,n:t.d.clone(),life:0.7+Math.random()*0.3,age:0})}
+}
+function updateParts(rdt){for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.age+=rdt;
+  if(p.age>p.life||!p.s.parent){if(p.s.parent)p.s.parent.remove(p.s);p.s.material.dispose();parts.splice(i,1);continue}
+  p.v.addScaledVector(p.n,-2.2*rdt);p.s.position.addScaledVector(p.v,rdt);p.s.material.opacity=1-p.age/p.life}}
+const pops=[];
+const POPC={wood:'#e8b46a',stone:'#d6dde6',food:'#ff8d7a'};
+function popText(t,got){const box=$('pops');let i=0;for(const k in got){const el=document.createElement('div');el.textContent='+'+got[k]+' '+RES_NAME[k];el.style.color=POPC[k];box.append(el);
+  pops.push({el,d:t.d.clone(),r:t.r+0.35*(t.size||1),t0:performance.now()+i*250});i++}}
+function updatePops(now){const camN=camera.position.clone().normalize(),hz=R/camera.position.length()-0.02;
+  for(let i=pops.length-1;i>=0;i--){const p=pops[i],a=(now-p.t0)/1300;
+    if(a>1){p.el.remove();pops.splice(i,1);continue}
+    if(a<0||p.d.dot(camN)<hz){p.el.style.opacity=0;continue}
+    tA.copy(p.d).multiplyScalar(p.r+a*0.25).project(camera);
+    p.el.style.transform='translate('+((tA.x+1)/2*innerWidth)+'px,'+((1-tA.y)/2*innerHeight)+'px) translate(-50%,-100%)';p.el.style.opacity=a<0.7?1:(1-a)/0.3}}
+// un punto al lado del objetivo, del lado por donde llega la persona
+function beside(t,from){const a=t.d.angleTo(from);if(a<1e-4)return offsetDir(t.d,0.014);const g=t.d.clone();step(g,from,Math.min(0.014*(t.size||1),a));return isWater(g)?t.d.clone():g}
 function harvest(e,t){ // devuelve la carga
+  const got=harvestRaw(e,t);popText(t,got);return got}
+function harvestRaw(e,t){
   if(t.kind==='bush'){t.berries=false;t.regrow=35;setTex(t,TEX.bushEmpty);return {food:2}}
   t.hp--;const y={...t.yld};if(t.hp<=0){removeEnt(t);G.res=G.res.filter(x=>x!==t)}return y;
 }
@@ -656,8 +700,8 @@ function clickAt(x,y,type){
   G.follow=true;e.warned=false;
   if(G.boat&&!G.boat.hidden&&pickNear([G.boat],x,y,rad)){e.goal=G.boat.d.clone();e.act=null;return}
   if(!e.boat){const b=pickNear(G.bushes,x,y,rad);
-    if(b&&b.berries){e.target=b;e.act='work';e.goal=b.d.clone();return}
-    if(t){e.target=t;e.act='work';e.goal=t.d.clone();return}}
+    if(b&&b.berries){e.target=b;e.act='work';e.goal=beside(b,e.d);return}
+    if(t){e.target=t;e.act='work';e.goal=beside(t,e.d);return}}
   ray.setFromCamera({x:x/innerWidth*2-1,y:-(y/innerHeight)*2+1},camera);
   const hit=ray.intersectObject(G.planet)[0];
   if(hit){e.goal=hit.point.clone().normalize();e.act=null}
@@ -691,7 +735,12 @@ function updateSprites(now){
     if(e.kind==='human'){const old=e.s.position.clone();e.r=radiusAt(e.d);e.s.position.copy(e.d).multiplyScalar(e.r);
       const mv=tA.copy(e.s.position).sub(old).dot(cr);if(Math.abs(mv)>1e-5)e.sx=mv>0?1:-1;
       const sl=e.task==='sleep',legs=e.walking?(((now/170+e.anim*10)|0)%2?'w1':'w2'):'stand';
-      setTex(e,e.boat?e.set.boat:sl?e.set.sleep:e.set[carryKey(e.carry)+legs]);
+      const wt=!e.boat&&(e.task==='work'||(e===G.sel&&e.act&&!e.goal))?e.target:null;
+      if(wt&&!wt.dead){const tool=wt.kind==='bush'?'hand':wt.yld&&wt.yld.stone?'pick':'axe',fr=((G.time*2.6+e.anim*7)|0)%2?1:2;
+        setTex(e,e.set[tool+fr]);
+        tB.copy(wt.d).multiplyScalar(wt.r).sub(e.s.position);const side=tB.dot(cr);if(Math.abs(side)>1e-4)e.sx=side>0?1:-1;
+        if(fr===2&&e.lastFr===1)hit(wt,tool);e.lastFr=fr;
+      } else {e.lastFr=0;setTex(e,e.boat?e.set.boat:sl?e.set.sleep:e.set[carryKey(e.carry)+legs])}
     } else if(e.kind==='tag'){e.d=e.host.d;e.r=e.host.r+e.host.th*U*e.host.size*0.95}
     else e.s.position.copy(e.d).multiplyScalar(e.r);
     if(e.kind==='tag')e.s.position.copy(e.d).multiplyScalar(e.r);
@@ -699,6 +748,7 @@ function updateSprites(now){
     const sz=e.size*U*(e.kind==='world'?1+0.03*Math.sin(now/300):1);e.s.scale.set(e.tw*sz*e.sx,e.th*sz,1);e.s.center.y=1.5/e.th;
     tA.copy(e.s.position).project(camera);tC.copy(e.d).multiplyScalar(e.r+0.5).project(camera);
     e.s.material.rotation=-Math.atan2((tC.x-tA.x)*asp,tC.y-tA.y);
+    if(e.shake>0.01){e.s.material.rotation+=e.shake*Math.sin(now/25);e.shake*=0.86}
     if(e.kind==='fire'||e.kind==='world'||e.kind==='tag')continue;
     const sv=e.d.dot(sunDir),day=clamp((sv+0.12)/0.32,0,1);let l=0.24+0.76*day,fg=0;
     if(fireOn&&G.night){fg=Math.max(0,1-e.d.angleTo(fd)/0.09);l=Math.max(l,0.3+0.65*fg)}
@@ -754,7 +804,7 @@ function frame(now){
   if(playing&&!G.over)sim(rdt*G.speed);else{G.time+=rdt*0.5;computeSun()}
   updateCam(rdt);
   sunLight.position.copy(sunDir).multiplyScalar(50);sunSprite.position.copy(sunDir).multiplyScalar(420);atmo.material.uniforms.sun.value.copy(sunDir);
-  updateSprites(now);hoverTip(now);
+  updateSprites(now);updateParts(rdt);updatePops(now);hoverTip(now);
   if(now-hudT>200){hudT=now;hud()}
   renderer.render(scene,camera);
   requestAnimationFrame(frame);
