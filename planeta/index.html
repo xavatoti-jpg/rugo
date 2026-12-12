@@ -15,7 +15,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #c:active{cursor:grabbing}
 .hud{position:fixed;left:0;right:0;display:flex;gap:8px;padding:10px;pointer-events:none;flex-wrap:wrap}
 #top{top:0}
-#bottom{bottom:0;justify-content:center;align-items:flex-end}
+.tools{pointer-events:auto;gap:6px;padding:4px 6px;flex-wrap:wrap}
+.tools button{min-height:30px;min-width:30px;padding:2px 8px;font-size:14px;box-shadow:inset 0 -2px 0 #0006}
+.tools .speeds{gap:2px}
+.tools .work{min-width:150px;gap:0}.tools .work .lab{font-size:12px;gap:8px}
+.tools input[type=range]{height:18px}
 .chip{background:var(--panel);border:2px solid var(--line);padding:6px 10px;display:flex;align-items:center;gap:8px;font-size:16px;box-shadow:0 3px 0 #000a}
 .chip b{font-weight:700;font-size:18px}
 .ico{width:12px;height:12px;display:inline-block;box-shadow:0 0 0 2px #000a}
@@ -23,7 +27,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #sun{width:14px;height:14px;border-radius:50%;background:#ffd166;box-shadow:0 0 8px #ffd166}
 #sun.night{background:#cfd6ff;box-shadow:inset -4px -1px 0 #3b3f78}
 .panel{background:var(--panel);border:2px solid var(--line);padding:10px 12px;pointer-events:auto;box-shadow:0 3px 0 #000a;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:100%}
-.work{display:grid;gap:4px;min-width:250px}
+.work{display:grid;gap:4px}
 .work .lab{gap:12px}
 .work .lab{display:flex;justify-content:space-between;font-size:15px}
 .work .lab span:first-child{color:var(--food)}.work .lab span:last-child{color:var(--wood)}
@@ -38,14 +42,14 @@ button:disabled{opacity:.45;cursor:default}
 button:focus-visible,input:focus-visible{outline:3px solid var(--pop);outline-offset:2px}
 button.on{background:var(--fire);color:#1a0f05}
 .speeds{display:flex;gap:4px}
-#log{position:fixed;left:10px;bottom:96px;display:grid;gap:4px;pointer-events:none;max-width:min(380px,70vw)}
+#log{position:fixed;left:10px;bottom:10px;display:grid;gap:4px;pointer-events:none;max-width:min(380px,70vw)}
 #log div{background:#000b;padding:4px 8px;font-size:15px;transition:opacity 1s}
 #log .bad{color:#ff8f86}#log .good{color:#9be38a}#log .rare{color:var(--rare)}
-#selp{position:fixed;right:10px;top:64px;width:min(330px,calc(100vw - 20px));display:grid;gap:8px;justify-content:stretch}
+#selp{position:fixed;right:10px;bottom:10px;width:min(330px,calc(100vw - 20px));display:grid;gap:8px;justify-content:stretch}
 #selp .row{display:flex;gap:8px}#selp .row button{flex:1}
 #selName{color:var(--pop);font-size:20px}
 .bar{height:10px;border:2px solid #000;background:#0008}.bar i{display:block;height:100%;width:0}
-#build{position:fixed;right:10px;bottom:96px;width:min(360px,calc(100vw - 20px));max-height:calc(100vh - 180px);overflow:auto;display:grid;gap:8px;justify-content:stretch;z-index:3}
+#build{position:fixed;right:10px;bottom:10px;width:min(360px,calc(100vw - 20px));max-height:calc(100vh - 140px);overflow:auto;display:grid;gap:8px;justify-content:stretch;z-index:3}
 #build header{display:flex;justify-content:space-between;align-items:center}
 #build h3{margin:0;font-size:20px;color:var(--pop)}
 .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;border-top:2px solid var(--line);padding-top:8px}
@@ -64,8 +68,8 @@ button.on{background:var(--fire);color:#1a0f05}
 .card .go{font-size:22px;padding:10px 28px;background:var(--fire);color:#1a0f05}
 .stats{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
 .stats div{display:grid}.stats b{font-size:30px;color:var(--ink)}
-@media(max-width:600px){.chip{font-size:14px;padding:4px 7px}.chip b{font-size:15px}.name{display:none!important}#log{bottom:160px}.card h1{font-size:40px}
-  #selp{top:auto;bottom:160px}#build{bottom:160px}.work{min-width:160px}}
+@media(max-width:600px){.hud{gap:5px;padding:6px}.chip{font-size:13px;padding:3px 6px;gap:5px}.chip b{font-size:14px}.lbl,.hint{display:none}.tools .work{min-width:120px}.tools button{font-size:13px;padding:2px 6px}body.sel #log{bottom:150px}.name{display:none!important}.card h1{font-size:40px}
+  #log{max-width:75vw}#log div{font-size:13px}#selp{gap:6px;padding:8px}}
 @media(prefers-reduced-motion:reduce){#log div{transition:none}}
 </style>
 </head>
@@ -75,11 +79,19 @@ button.on{background:var(--fire);color:#1a0f05}
 <div id="top" class="hud">
   <div class="chip name" id="pname">Planeta</div>
   <div class="chip"><span id="sun"></span><span id="dayl">Día 1</span></div>
-  <div class="chip"><span class="ico" style="background:var(--pop)"></span>Gente <b id="pop">5</b><span class="small" id="cap">/ 6</span></div>
-  <div class="chip"><span class="ico" style="background:var(--food)"></span>Comida <b id="food">0</b></div>
-  <div class="chip"><span class="ico" style="background:var(--wood)"></span>Madera <b id="wood">0</b></div>
-  <div class="chip"><span class="ico" style="background:var(--stone)"></span>Piedra <b id="stone">0</b></div>
-  <div class="chip"><span class="ico" style="background:var(--rare)"></span>Rarezas <b id="rares">0</b><span class="small" id="raresT">/ 0</span></div>
+  <div class="chip"><span class="ico" style="background:var(--pop)"></span><span class="lbl">Gente</span> <b id="pop">5</b><span class="small" id="cap">/ 6</span></div>
+  <div class="chip"><span class="ico" style="background:var(--food)"></span><span class="lbl">Comida</span> <b id="food">0</b></div>
+  <div class="chip"><span class="ico" style="background:var(--wood)"></span><span class="lbl">Madera</span> <b id="wood">0</b></div>
+  <div class="chip"><span class="ico" style="background:var(--stone)"></span><span class="lbl">Piedra</span> <b id="stone">0</b></div>
+  <div class="chip"><span class="ico" style="background:var(--rare)"></span><span class="lbl">Rarezas</span> <b id="rares">0</b><span class="small" id="raresT">/ 0</span></div>
+  <div class="chip tools">
+    <div class="speeds" role="group" aria-label="Velocidad">
+      <button data-s="0" aria-label="Pausa">II</button><button data-s="1" class="on">x1</button><button data-s="2">x2</button><button data-s="4">x4</button>
+    </div>
+    <div class="work"><div class="lab"><span id="lf">Comida 50%</span><span id="lw">Materiales 50%</span></div>
+      <input id="share" type="range" min="0" max="100" value="50" aria-label="Reparto de trabajo entre comida y materiales"></div>
+    <button id="buildB">Construir</button><button id="cutB">Tala: manual</button><button id="home">Aldea</button>
+  </div>
 </div>
 
 <div id="log"></div>
@@ -89,7 +101,7 @@ button.on{background:var(--fire);color:#1a0f05}
   <div><b id="selName">Nombre</b> <span class="small" id="selWhere"></span></div>
   <div class="small" id="selGear"></div>
   <div id="expoBox" hidden><div class="small" id="expoLab">Frío</div><div class="bar"><i id="expoBar"></i></div></div>
-  <div class="small">Toca el suelo para caminar, o un árbol, roca o arbusto para trabajar. En PC: WASD o flechas.</div>
+  <div class="small hint">Toca el suelo para caminar, o un árbol, roca o arbusto para trabajar. En PC: WASD o flechas.</div>
   <div class="row"><button id="follow" class="on">Seguir</button><button id="rel">Soltar</button></div>
 </div>
 
@@ -98,23 +110,6 @@ button.on{background:var(--fire);color:#1a0f05}
   <div id="blist"></div>
 </div>
 
-<div id="bottom" class="hud">
-  <div class="panel">
-    <div class="work">
-      <div class="lab"><span id="lf">Comida 50%</span><span id="lw">Materiales 50%</span></div>
-      <input id="share" type="range" min="0" max="100" value="50" aria-label="Reparto de trabajo entre comida y materiales">
-    </div>
-    <div class="speeds" role="group" aria-label="Velocidad">
-      <button data-s="0" aria-label="Pausa">II</button>
-      <button data-s="1" class="on">x1</button>
-      <button data-s="2">x2</button>
-      <button data-s="4">x4</button>
-    </div>
-    <button id="buildB">Construir</button>
-    <button id="cutB">Tala: manual</button>
-    <button id="home">Aldea</button>
-  </div>
-</div>
 
 <div class="overlay" id="title">
   <div class="card">
@@ -474,7 +469,7 @@ function carryKey(c){return !c?'none':c.wood?'wood':c.stone?'stone':'food'}
 /* ================= persona controlada ================= */
 const keys={};
 function select(e){
-  G.sel=e;G.follow=true;$('selp').hidden=!e;
+  G.sel=e;G.follow=true;$('selp').hidden=!e;document.body.classList.toggle('sel',!!e);
   if(e){if(e.target&&e.target.res===e)e.target.res=null;e.target=null;e.goal=null;e.act=null;e.task='player';if(cam.dist>20)flyTo(e.d,15)}
   updSel();renderBuild();
 }
