@@ -114,8 +114,8 @@ body.panel #log{display:none}
   <div class="stat"><span class="small" id="faLab">Tiredness</span><div class="bar"><i id="faBar"></i></div></div>
   <div class="small" id="selGear"></div>
   <div id="expoBox" hidden><div class="small" id="expoLab">Cold</div><div class="bar"><i id="expoBar"></i></div></div>
-  <div class="small hint">Tap the ground to walk, a tree, rock or bush to work, or an animal to hunt it. On PC: WASD or arrows.</div>
-  <div class="row"><button id="follow" class="on">Follow</button><button id="rel">Release</button></div>
+  <div class="small hint">They keep working. Tap the ground to move them, a tree, rock or bush to work, or an animal to hunt. Tap them again to deselect. On PC: WASD or arrows.</div>
+  <div class="row"><button id="follow" class="on">Follow</button><button id="rel">Deselect</button></div>
 </div>
 
 <div id="house" class="panel" hidden>
@@ -138,7 +138,7 @@ body.panel #log{display:none}
       <li>Drag to spin the planet, scroll or pinch to zoom</li>
       <li>Your people work on their own: they gather food, chop wood and mine stone</li>
       <li>You decide what to build and where to explore</li>
-      <li>Tap a person to control them and see their needs</li>
+      <li>Tap a person to see their needs. Tap the ground to move them, tap them again to deselect</li>
       <li>Only people with a sword can hunt and fight. Turn the sword button on or off to decide if they attack</li>
       <li>The strongest becomes the leader</li>
       <li>Watch hunger, thirst and tiredness. Tap a house to put everyone to sleep</li>
@@ -537,7 +537,8 @@ function killHuman(e,why){
   if(e.target&&e.target.res===e)e.target.res=null;
   freeWorker(e);
   G.humans=G.humans.filter(h=>h!==e);
-  if(e===G.sel){if(e.boat&&G.boat){G.boat.d.copy(e.d);G.boat.r=radiusAt(G.boat.d);G.boat.hidden=false}select(null)}
+  if(e.boat&&G.boat){G.boat.d.copy(e.d);G.boat.r=radiusAt(G.boat.d);G.boat.hidden=false}
+  if(e===G.sel){G.sel=null;select(null)}
   const gd=freeSpot(G.village,0.06,0.12,0.012,G.ents.filter(o=>o.kind==='grave'),30)||offsetDir(G.village,0.08);
   addSprite(TEX.grave,gd,'grave',{name:'Grave of '+e.name});
   removeEnt(e);log(e.name+' '+why,'bad');
@@ -563,7 +564,7 @@ const jobVerb=t=>t.kind==='animal'?'hunt':t.yld.stone?'mine':'chop';
 function freeWorker(h){const t=h.job;if(!t)return;h.job=null;dropRing(h);if(t.worker===h)t.worker=null;if(t.res===h)t.res=null}
 function assignJobs(only){let got=null;
   for(const t of G.jobs){if(t.dead||(t.worker&&!t.worker.dead))continue;if(only&&t!==only)continue;
-    const pool=G.humans.filter(h=>!h.child&&!h.job&&h!==G.sel&&!h.dead&&(t.kind!=='animal'||h.gear.includes('s')));if(!pool.length)continue;
+    const pool=G.humans.filter(h=>!h.child&&!h.job&&!h.manual&&!h.dead&&(t.kind!=='animal'||h.gear.includes('s')));if(!pool.length)continue;
     pool.sort((a,b)=>{const pa=(a.task==='idle'||a.task==='wander'?0:a.task==='go'&&a.target&&a.target.kind==='bush'?0.05:0.3),pb=(b.task==='idle'||b.task==='wander'?0:b.task==='go'&&b.target&&b.target.kind==='bush'?0.05:0.3);return a.d.angleTo(t.d)+pa-(b.d.angleTo(t.d)+pb)});
     const h=pool[0];h.job=t;t.worker=h;h.ring=makeRing(t.col,0.1);got=h;
     if(h.task==='idle'||h.task==='wander'||h.task==='go'){if(h.target&&h.target.res===h)h.target.res=null;decide(h)}}
@@ -632,7 +633,7 @@ function harvestRaw(e,t){
 }
 function simHuman(e,dt){
   if(e.child){e.age+=dt;if(e.age>DAY*0.6){e.child=false;e.size=1;log(e.name+' is now an adult','good')}}
-  if(e===G.sel){simPlayer(e,dt);return}
+  if(e.manual){simPlayer(e,dt);return}
   const sp=(e.child?0.026:0.036)*dt*tiredK(e);e.walking=false;
   if(G.sleeping&&e.task!=='sleep'&&e.task!=='toSleep'){if(e.target&&e.target.res===e)e.target.res=null;e.target=null;e.goal=offsetDir(G.village,0.012+rnd()*0.022);e.task='toSleep'}
   if(!G.sleeping&&(e.task==='sleep'||e.task==='toSleep')){e.task='idle';e.wait=rnd()*1.5}
@@ -660,7 +661,7 @@ function needs(h,dt){const sl=h.task==='sleep',k=(sl?0.4:1)*(h.child?0.6:1);
   if(h.fatigue>=100&&!h.warnF){h.warnF=true;if(G.time-(G.warnFT||-99)>30){G.warnFT=G.time;log(h===G.sel?h.name+' is exhausted. Tap a house to sleep':'Your people are exhausted and work slower. Tap a house to sleep','bad')}}if(h.fatigue<60)h.warnF=false;
   if(h.hunger>=100||h.thirst>=100){h.hp-=dt*0.4;if(!h.warnN){h.warnN=true;log(h.name+(h.hunger>=100?' is starving!':' is dying of thirst!'),'bad')}
     if(h.hp<=0)killHuman(h,h.hunger>=100?'starved to death':'died of thirst')}else{h.warnN=false;if(h.hp<h.maxHp)h.hp=Math.min(h.maxHp,h.hp+dt*(sl||h.d.angleTo(G.village)<0.05?0.5:0.1))}}
-function sleepAll(){G.sleeping=true;if(G.sel&&!G.sel.boat&&G.sel.d.angleTo(G.village)<ISL*1.1)select(null);
+function sleepAll(){G.sleeping=true;for(const h of G.humans)if(h.manual)letGo(h);
   log('Everyone goes to sleep. They will wake up when rested','good');renderHouse()}
 function wakeAll(why){G.sleeping=false;log(why||'Everyone wakes up','good');renderHouse()}
 function deliver(e){if(!e.carry)return;for(const k in e.carry)G[k]+=e.carry[k];e.carry=null}
@@ -693,14 +694,14 @@ function fightTick(h,a,dt){h.fightT=G.time;h.foe=a;h.atkT=(h.atkT||0)-dt;if(h.at
 function hurtHuman(h,dmg,a){h.hp-=dmg;h.flashT=performance.now()+180;popMsg(h.d,h.r+0.3*h.size,'-'+dmg,'#ff5a5a');
   if(h.hp<=0){killHuman(h,'was killed by a '+a.sp.name.toLowerCase());return}
   const armed=canFight(h);
-  if(h===G.sel){if(armed&&!h.act&&!h.goal&&!Object.values(keys).some(Boolean)){h.act='hunt';h.target=a}}
+  if(h.manual){if(armed&&!h.act&&!h.goal&&!Object.values(keys).some(Boolean)){h.act='hunt';h.target=a}}
   else if(!armed){if(h.task!=='sleep'&&h.task!=='return'){if(h.target&&h.target.res===h)h.target.res=null;h.target=null;h.task='return';h.goal=offsetDir(G.village,0.012)}}
   else if(h.task!=='hunt'&&h.task!=='sleep'&&!h.child){if(h.target&&h.target.res===h)h.target.res=null;h.target=a;h.task='hunt';h.chase=0}}
 function killAnimal(a,h){removeEnt(a);G.animals=G.animals.filter(x=>x!==a);
   const got={food:a.sp.food};popText(a,got);h.carry=h.carry||{};for(const k in got)h.carry[k]=(h.carry[k]||0)+got[k];
-  log(h.name+' hunted a '+a.sp.name.toLowerCase()+' (+'+a.sp.xp+' xp)'+(h===G.sel?'. Take the meat to the campfire':''),'good');
+  log(h.name+' hunted a '+a.sp.name.toLowerCase()+' (+'+a.sp.xp+' xp)'+(h.manual?'. Take the meat to the campfire':''),'good');
   gainXp(h,a.sp.xp);
-  if(h!==G.sel){h.target=null;h.task='return';h.goal=offsetDir(G.village,0.01+rnd()*0.015)}else h.act=null}
+  if(!h.manual){h.target=null;h.task='return';h.goal=offsetDir(G.village,0.01+rnd()*0.015)}else h.act=null}
 function gainXp(h,x){h.xp+=x;popMsg(h.d,h.r+0.45*h.size,'+'+x+' xp','#9be38a',300);
   while(h.xp>=xpNeed(h.lvl)){h.xp-=xpNeed(h.lvl);h.lvl++;h.maxHp=hpFor(h.lvl);h.hp=h.maxHp;
     popMsg(h.d,h.r+0.5*h.size,'Level '+h.lvl+'!','#ffd24a',700);log(h.name+' reached level '+h.lvl+'!','rare')}
@@ -720,14 +721,21 @@ function respawnAnimals(){const isl=G.animals.filter(a=>a.home.angleTo(G.village
 
 /* ================= persona controlada ================= */
 const keys={};
+// seleccionar no interrumpe: sigue trabajando hasta que le das una orden (tocar el suelo, un árbol o mover con teclas)
 function select(e){
+  const prev=G.sel;if(prev&&prev!==e&&!prev.dead)letGo(prev);
   G.sel=e;G.follow=true;$('selp').hidden=!e;document.body.classList.toggle('sel',!!e);
-  if(e){freeWorker(e);if(e.target&&e.target.res===e)e.target.res=null;e.target=null;e.goal=null;e.act=null;e.task='player';if(cam.dist>20)flyTo(e.d,15)}
+  if(e&&cam.dist>20)flyTo(e.d,15);
   updSel();renderBuild();
 }
+function takeControl(e){if(e.manual)return;e.manual=true;freeWorker(e);if(e.target&&e.target.res===e)e.target.res=null;e.target=null;e.goal=null;e.act=null;e.task='player';updSel()}
+function letGo(e){if(!e.manual)return;
+  if(!e.boat&&e.d.angleTo(G.village)<ISL*1.2){e.manual=false;e.task='idle';e.wait=0.5;e.goal=null;e.act=null;e.target=null}
+  else log(e.name+' waits here. Select them again to bring them back','bad')}
+const TASKN={idle:'resting',wander:'resting',go:'going to work',work:'working',hunt:'hunting',return:'carrying to the campfire',drink:'going to drink',eat:'going to eat',toSleep:'going to bed',sleep:'sleeping'};
 function updSel(){const e=G.sel;if(!e)return;
   $('selName').textContent=e.name+(e.child?' (child)':'');$('selRole').textContent=e===G.leader?'Leader':'';
-  $('selWhere').textContent=e.boat?'sailing':e.d.angleTo(G.village)<ISL*1.1?'on the island':'exploring';
+  $('selWhere').textContent=whereText(e);
   const g=[];if(G.blessed)g.push('World Tree blessing');else{if(e.gear.includes('c'))g.push('coat');if(e.gear.includes('h'))g.push('hat and canteen')}
   $('selGear').textContent=(g.length?'Protection: '+g.join(', '):'No protection from cold or heat')+(e.gear.includes('s')?' · Sword':' · No sword');
   $('follow').classList.toggle('on',G.follow)}
@@ -735,10 +743,8 @@ function renderHouse(){if(!G)return;const hs=G.humans;const avg=k=>hs.length?Mat
   $('houseInfo').textContent=(G.sleeping?'Your people are sleeping. ':'')+'Average tiredness '+avg('fatigue')+'% · hunger '+avg('hunger')+'% · thirst '+avg('thirst')+'%. Sleeping at night is faster.';
   $('sleepB').textContent=G.sleeping?'Wake everyone up':'Sleep'}
 function openHouse(){$('build').hidden=true;$('buildB').classList.remove('open');$('house').hidden=false;syncPanels();renderHouse()}
-function release(){const e=G.sel;if(!e)return;
-  if(e.boat){log('Get back on land first','bad');return}
-  if(e.d.angleTo(G.village)>ISL*1.2){log('Bring '+e.name+' back to the island to release them','bad');return}
-  e.task='idle';e.wait=0.5;e.goal=null;e.act=null;select(null)}
+function whereText(e){return (e.manual?'following your orders':TASKN[e.task]||'')+' · '+(e.boat?'sailing':e.d.angleTo(G.village)<ISL*1.1?'on the island':'exploring')}
+function release(){if(G.sel)select(null)}
 function tangentMove(e,fx,fy){const d=e.d,upv=tA.copy(camera.up);upv.addScaledVector(d,-upv.dot(d)).normalize();const rt=tB.crossVectors(upv,d);return new V().addScaledVector(upv,fy).addScaledVector(rt,fx).normalize()}
 function tryMove(e,nd){
   const w=isWater(nd);
@@ -755,7 +761,7 @@ function tryMove(e,nd){
 }
 function simPlayer(e,dt){
   const sp=(e.boat?0.075:e.child?0.03:0.042)*dt*tiredK(e);e.walking=false;
-  const kx=(keys.d?1:0)-(keys.a?1:0),ky=(keys.w?1:0)-(keys.s?1:0);
+  const me=e===G.sel,kx=me?(keys.d?1:0)-(keys.a?1:0):0,ky=me?(keys.w?1:0)-(keys.s?1:0):0;
   if(kx||ky){e.goal=null;e.act=null;G.follow=true;const nd=e.d.clone().addScaledVector(tangentMove(e,kx,ky),sp).normalize();if(tryMove(e,nd))e.walking=true}
   else if(e.act==='hunt'){const a=e.target;
     if(!a||a.dead||e.boat)e.act=null;
@@ -843,7 +849,7 @@ function sim(dt){
   if(!G.night&&sv<-0.08){G.night=true;log(G.wood>0?'Night falls. Tap a house when your people need to sleep':'Night falls and there is no wood for the fire','bad')}
   else if(G.night&&sv>-0.01){G.night=false;G.day++;log('Day '+G.day+' begins','good')}
   for(const b of G.bushes)if(!b.berries){b.regrow-=dt;if(b.regrow<=0){b.berries=true;setTex(b,TEX.bush)}}
-  for(const h of [...G.humans]){simHuman(h,dt);if(!h.dead){exposure(h,dt);explore(h);if(h===G.sel)lookAround(h)}
+  for(const h of [...G.humans]){simHuman(h,dt);if(!h.dead){exposure(h,dt);explore(h);if(h===G.sel||h.manual)lookAround(h)}
     if(!h.dead)needs(h,dt)}
   if(G.sleeping){const z=G.humans.filter(h=>h.task==='sleep'||h.task==='toSleep');if(z.length&&z.every(h=>h.task==='sleep'&&h.fatigue<=0))wakeAll('Everyone is rested and back to work')}
   for(const a of [...G.animals])simAnimal(a,dt);
@@ -904,12 +910,12 @@ function clickAt(x,y,type){
   const touch=type!=='mouse',rad=touch?34:26;
   const h=pickNear(G.humans,x,y,rad);
   if(!h){const hut=pickNear(G.huts,x,y,rad);if(hut){openHouse();return}}
-  if(h){if(h!==G.sel){select(h);log('Now controlling '+h.name)}return}
+  if(h){if(h===G.sel)select(null);else select(h);return}
   const e=G.sel;
   const t=pickNear(G.res,x,y,rad),an=pickNear(G.animals,x,y,rad);
   if(!e){ // sin selección solo se eligen humanos (y casas); lo demás solo muestra su nombre
     const o=pickNear(G.ents,x,y,rad);if(o)showTip(o,x,y);return}
-  G.follow=true;e.warned=false;
+  G.follow=true;e.warned=false;takeControl(e);
   if(G.boat&&!G.boat.hidden&&pickNear([G.boat],x,y,rad)){e.goal=G.boat.d.clone();e.act=null;return}
   if(an&&!e.boat){if(!e.gear.includes('s')){log(e.name+' needs a sword to hunt. Make one in Build','bad');return}if(!G.fight){log('Attacking is off. Turn on the sword button to hunt','bad');return}e.target=an;e.act='hunt';e.goal=null;return}
   if(!e.boat){const b=pickNear(G.bushes,x,y,rad);
@@ -920,7 +926,7 @@ function clickAt(x,y,type){
   if(hit){e.goal=hit.point.clone().normalize();e.act=null}
 }
 const KEYMAP={w:'w',arrowup:'w',a:'a',arrowleft:'a',s:'s',arrowdown:'s',d:'d',arrowright:'d'};
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=KEYMAP[e.key.toLowerCase()];if(k&&G.sel){keys[k]=true;e.preventDefault()}if(e.key==='Escape')release()});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=KEYMAP[e.key.toLowerCase()];if(k&&G.sel){keys[k]=true;takeControl(G.sel);e.preventDefault()}if(e.key==='Escape')release()});
 addEventListener('keyup',e=>{const k=KEYMAP[e.key.toLowerCase()];if(k)keys[k]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 
@@ -953,7 +959,7 @@ function updateSprites(now){
       const mv=tA.copy(e.s.position).sub(old).dot(cr);if(Math.abs(mv)>1e-5)e.sx=mv>0?1:-1;
       const sl=e.task==='sleep',legs=e.walking?(((now/170+e.anim*10)|0)%2?'w1':'w2'):'stand';
       const fighting=e.foe&&!e.foe.dead&&G.time-(e.fightT||-9)<0.5;
-      const wt=fighting?e.foe:!e.boat&&(e.task==='work'||(e===G.sel&&e.act&&e.act!=='hunt'&&!e.goal))?e.target:null;
+      const wt=fighting?e.foe:!e.boat&&(e.task==='work'||(e.manual&&e.act&&e.act!=='hunt'&&!e.goal))?e.target:null;
       if(wt&&!wt.dead){const tool=fighting||wt.kind==='bush'?(fighting?'sword':'hand'):wt.yld&&wt.yld.stone?'pick':'axe',fr=((G.time*(fighting?3.3:2.6)+e.anim*7)|0)%2?1:2;
         setTex(e,e.set[tool+fr]);
         tB.copy(wt.d).multiplyScalar(wt.r).sub(e.s.position);const side=tB.dot(cr);if(Math.abs(side)>1e-4)e.sx=side>0?1:-1;
@@ -1013,7 +1019,7 @@ $('closeB').addEventListener('click',()=>{$('build').hidden=true;$('buildB').cla
 $('follow').addEventListener('click',()=>{G.follow=!G.follow;updSel()});
 $('rel').addEventListener('click',release);
 let playing=false;
-$('play').addEventListener('click',()=>{$('title').hidden=true;playing=true;flyTo(G.village,16);log('Five people light the first campfire');setTimeout(()=>log('Your people work on their own. Tap someone to control them, or Build to buy things'),2500)});
+$('play').addEventListener('click',()=>{$('title').hidden=true;playing=true;flyTo(G.village,16);log('Five people light the first campfire');setTimeout(()=>log('Your people work on their own. Tap someone to see them, or Build to buy things'),2500)});
 $('again').addEventListener('click',()=>{newGame();playing=true;flyTo(G.village,16);log('A new lineage begins')});
 function gameOver(why){G.over=true;playing=false;$('overWhy').textContent=why+'. They were the last person on '+G.name+'.';
   $('sDays').textContent=G.day;$('sMax').textContent=G.maxPop;$('sRare').textContent=G.found.size;setTimeout(()=>{$('over').hidden=false},1200)}
@@ -1031,7 +1037,7 @@ function hud(){$('pop').textContent=G.humans.length;$('cap').textContent='/ '+G.
     for(const [k,id,n] of [['hunger','hu','Hunger'],['thirst','th','Thirst'],['fatigue','fa','Tiredness']]){const v=Math.round(e[k]);$(id+'Lab').textContent=n+' '+v+'%';$(id+'Bar').style.width=v+'%';$(id+'Lab').style.color=v>=80?'#ff8f86':''}
     const show=e.expo>0.02;$('expoBox').hidden=!show;if(show){$('expoLab').textContent=(e.lastZone==='cold'?'Cold':'Heat')+' '+Math.round(e.expo*100)+'%';
     $('expoBar').style.width=Math.min(100,e.expo*100)+'%';$('expoBar').style.background=e.lastZone==='cold'?'#7fc8ff':'#ff7a3d'}
-    $('selWhere').textContent=e.boat?'sailing':e.d.angleTo(G.village)<ISL*1.1?'on the island':'exploring'}}
+    $('selWhere').textContent=whereText(e)}}
 
 function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
