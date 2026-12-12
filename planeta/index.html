@@ -36,9 +36,12 @@ button.on{background:var(--fire);color:#1a0f05}
 #log{position:fixed;left:10px;bottom:100px;display:grid;gap:4px;pointer-events:none;max-width:min(380px,70vw)}
 #log div{background:#000b;padding:4px 8px;font-size:15px;transition:opacity 1s}
 body.panel #log{display:none}
+@media(max-width:600px){body.sel.showstats #log{display:none}}
 #log .bad{color:#ff8f86}#log .good{color:#9be38a}#log .rare{color:var(--rare)}
 #selp{position:fixed;right:10px;bottom:10px;width:min(330px,calc(100vw - 20px));display:grid;gap:8px;justify-content:stretch}
 #boatB{background:#2f6fc2}
+#statsBox{display:grid;gap:8px}#statsBox[hidden]{display:none}
+#statsT{display:flex;align-items:center;justify-content:center;gap:6px}#statsT.on{background:var(--pop);color:#1a0f05}
 #selp .row{display:flex;gap:8px}#selp .row button{flex:1}
 #selName{color:var(--pop);font-size:20px}
 #fightB{display:flex;align-items:center;gap:4px}#fightB:not(.on){opacity:.75}#fightB:not(.on) svg{filter:grayscale(1)}
@@ -108,16 +111,19 @@ body.panel #log{display:none}
 
 <div id="selp" class="panel" hidden>
   <div><b id="selName">Name</b> <span id="selRole"></span> <span class="small" id="selWhere"></span></div>
+  <div id="statsBox" hidden>
   <div class="stat"><span class="small" id="lvlLab">Level 1</span><div class="bar"><i id="xpBar"></i></div></div>
   <div class="stat"><span class="small" id="hpLab">Health</span><div class="bar"><i id="hpBar"></i></div></div>
   <div class="stat"><span class="small" id="huLab">Hunger</span><div class="bar"><i id="huBar"></i></div></div>
   <div class="stat"><span class="small" id="thLab">Thirst</span><div class="bar"><i id="thBar"></i></div></div>
   <div class="stat"><span class="small" id="faLab">Tiredness</span><div class="bar"><i id="faBar"></i></div></div>
   <div class="small" id="selGear"></div>
-  <div id="expoBox" hidden><div class="small" id="expoLab">Cold</div><div class="bar"><i id="expoBar"></i></div></div>
   <div class="small hint">They keep working. Tap the ground to move them, a tree, rock or bush to work, or an animal to hunt. Tap them again to deselect. On PC: WASD or arrows.</div>
-  <button id="boatB" hidden>Board the boat</button>
-  <div class="row"><button id="follow" class="on">Follow</button><button id="rel">Deselect</button></div>
+  </div>
+  <div id="expoBox" hidden><div class="small" id="expoLab">Cold</div><div class="bar"><i id="expoBar"></i></div></div>
+  <button id="boatB" hidden>Go sailing</button>
+  <div class="row"><button id="statsT" class="ico-btn" aria-label="Stats" title="Stats"><svg viewBox="0 0 10 10" width="22" height="22" shape-rendering="crispEdges" aria-hidden="true">
+    <rect x="1" y="5" width="2" height="4" fill="#e2453b"/><rect x="4" y="2" width="2" height="7" fill="#4fb0ff"/><rect x="7" y="4" width="2" height="5" fill="#9be38a"/><rect x="0" y="9" width="10" height="1" fill="#a9a3c9"/></svg><span>Stats</span></button><button id="follow" class="on">Follow</button><button id="rel">Deselect</button></div>
 </div>
 
 <div id="house" class="panel" hidden>
@@ -547,11 +553,11 @@ function killHuman(e,why){
   if(e.target&&e.target.res===e)e.target.res=null;
   freeWorker(e);
   G.humans=G.humans.filter(h=>h!==e);
-  if(e.boat&&G.boat){G.boat.d.copy(G.boatHome);G.boat.r=radiusAt(G.boat.d);G.boat.hidden=false;setTimeout(()=>log('The boat drifted back to the island','good'),50)}
   if(e===G.sel){G.sel=null;select(null)}
   const gd=freeSpot(G.village,0.06,0.12,0.012,G.ents.filter(o=>o.kind==='grave'),30)||offsetDir(G.village,0.08);
   addSprite(TEX.grave,gd,'grave',{name:'Grave of '+e.name});
   if(e.badge){world.remove(e.badge);e.badge.material.dispose();e.badge=null}
+  if(e.bIcon){world.remove(e.bIcon);e.bIcon.material.dispose();e.bIcon=null}
   removeEnt(e);log(e.name+' '+why,'bad');
   if(G.leader===e){G.leader=null;updLeader()}
   if(!G.humans.length)gameOver(e.name+' '+why);
@@ -748,7 +754,7 @@ function updSel(){const e=G.sel;if(!e)return;
   $('selName').textContent=e.name+(e.child?' (child)':'');$('selRole').textContent=e===G.leader?'Leader':'';
   $('selWhere').textContent=whereText(e);
   const g=[];if(G.blessed)g.push('World Tree blessing');else{if(e.gear.includes('c'))g.push('coat');if(e.gear.includes('h'))g.push('hat and canteen')}
-  $('selGear').textContent=(g.length?'Protection: '+g.join(', '):'No protection from cold or heat')+(e.gear.includes('s')?' · Sword':' · No sword');
+  $('selGear').textContent=(g.length?'Protection: '+g.join(', '):'No protection from cold or heat')+(e.gear.includes('s')?' · Sword':' · No sword')+(e.gear.includes('b')?' · Boat':' · No boat');
   $('follow').classList.toggle('on',G.follow)}
 function renderHouse(){if(!G)return;const hs=G.humans;const avg=k=>hs.length?Math.round(hs.reduce((s,h)=>s+h[k],0)/hs.length):0;
   $('houseInfo').textContent=(G.sleeping?'Your people are sleeping. ':'')+'Average tiredness '+avg('fatigue')+'% · hunger '+avg('hunger')+'% · thirst '+avg('thirst')+'%. Sleeping at night is faster.';
@@ -761,14 +767,13 @@ function tryMove(e,nd){
   const w=isWater(nd);
   if(!e.boat){
     if(!w){e.d.copy(nd);return true}
-    // con la barca en la isla, se sube desde cualquier orilla de la isla
-    const bt=G.boat,home=bt&&bt.d.angleTo(G.village)<OUT&&e.d.angleTo(G.village)<OUT;
-    if(bt&&!bt.hidden&&(home||bt.d.angleTo(nd)<0.06)){e.boat=true;bt.hidden=true;e.d.copy(nd);log(e.name+' gets in the boat','good');updSel();return true}
-    if(!e.warned){e.warned=true;log(!bt?'You need a boat to cross the water. Make one in Build':bt.hidden?'Someone else is using the boat':'The boat is on another shore. Tap the boat to walk there','bad')}
+    // cada persona lleva su propia barca: entra al agua desde cualquier orilla
+    if(e.gear.includes('b')){e.boat=true;e.d.copy(nd);log(e.name+' sets sail','good');updSel();return true}
+    if(G.time-(e.warnWT||-99)>6){e.warnWT=G.time;log(e.name+' has no boat. Select them and make one in Build','bad')}
     return false;
   }
   if(w){e.d.copy(nd);return true}
-  G.boat.d.copy(e.d);G.boat.r=radiusAt(G.boat.d);G.boat.hidden=false;e.boat=false;e.d.copy(nd);
+  e.boat=false;e.d.copy(nd);
   if(nd.angleTo(G.village)>OUT){G.landed++;log(G.landed===1?e.name+' discovered a new land!':e.name+' lands on a distant shore','good')}
   updSel();return true;
 }
@@ -819,7 +824,7 @@ const BUILD=[
   {id:'hut',name:'House',desc:'+4 room so more people can be born',cost:{wood:12,stone:6}},
   {id:'tools',name:'Stone tools',desc:'Chop, mine and gather 40% faster',cost:{wood:6,stone:8},done:()=>G.tools},
   {id:'fire',name:'Stone campfire',desc:'Burns half the wood at night',cost:{wood:4,stone:10},done:()=>G.stoneFire},
-  {id:'boat',name:'Boat',desc:'Cross the sea and explore other lands',cost:{wood:20,stone:10},done:()=>!!G.boat},
+  {id:'boat',name:'Boat',desc:'Gives the selected person their own boat to sail from any shore',cost:{wood:20,stone:10},sel:'b'},
   {id:'coat',name:'Coat',desc:'Protects the selected person from cold',cost:{wood:8,stone:4},sel:'c'},
   {id:'sword',name:'Sword',desc:'Lets the selected person hunt and fight',cost:{wood:4,stone:8},sel:'s'},
   {id:'hat',name:'Hat and canteen',desc:'Protects the selected person from heat and halves thirst',cost:{wood:6,stone:6},sel:'h'},
@@ -835,7 +840,6 @@ function renderBuild(){
 }
 $('blist').addEventListener('click',ev=>{const id=ev.target.dataset&&ev.target.dataset.b;if(!id)return;const b=BUILD.find(x=>x.id===id);if(!afford(b.cost))return;
   if(b.sel&&G.sel&&G.sel.d.angleTo(G.village)>ISL*1.1){log('Gear is made in the village: bring '+G.sel.name+' back','bad');return}
-  if(id==='boat'&&!placeBoat())return;
   if(id==='hut'&&!addHut(false)){log('No room for another house','bad');return}
   for(const k in b.cost)G[k]-=b.cost[k];
   if(id==='hut')log('A house was built (+4 room)','good');
@@ -843,18 +847,9 @@ $('blist').addEventListener('click',ev=>{const id=ev.target.dataset&&ev.target.d
   if(id==='fire'){G.stoneFire=true;log('The campfire now has a stone ring','good')}
   if(id==='coat'){setGear(G.sel,'c');log(G.sel.name+' has a coat for the cold','good');updSel()}
   if(id==='sword'){setGear(G.sel,'s');log(G.sel.name+' now carries a sword and can hunt','good');updSel()}
+  if(id==='boat'){setGear(G.sel,'b');log(G.sel.name+' has a boat! Walk them into the sea or press Go sailing','good');updSel()}
   if(id==='hat'){setGear(G.sel,'h');log(G.sel.name+' has a hat and canteen for the heat','good');updSel()}
   renderBuild()});
-function placeBoat(){
-  let best=null,ba=9;
-  for(let i=0;i<48;i++){const dir=offsetDir(G.village,0.5);const tg=dir.sub(tA.copy(G.village).multiplyScalar(dir.dot(G.village))).normalize();
-    for(let a=ISL*0.7;a<OUT;a+=0.008){const t=G.village.clone().multiplyScalar(Math.cos(a)).addScaledVector(tg,Math.sin(a)).normalize();
-      if(isWater(t)){if(a<ba){ba=a;best=G.village.clone().multiplyScalar(Math.cos(a+0.01)).addScaledVector(tg,Math.sin(a+0.01)).normalize()}break}}}
-  if(!best){log('No shore found for the boat','bad');return false}
-  G.boat=addSprite(TEX.boat,best,'boat',{name:'Boat'});G.boat.r=radiusAt(best);G.boatHome=best.clone();
-  log('The boat is ready! Select someone and press Board the boat, or walk them into the sea','good');return true;
-}
-
 /* ================= simulación ================= */
 function sim(dt){
   G.time+=dt;computeSun();
@@ -929,7 +924,6 @@ function clickAt(x,y,type){
   if(!e){ // sin selección solo se eligen humanos (y casas); lo demás solo muestra su nombre
     const o=pickNear(G.ents,x,y,rad);if(o)showTip(o,x,y);return}
   G.follow=true;e.warned=false;takeControl(e);
-  if(G.boat&&!G.boat.hidden&&pickNear([G.boat],x,y,rad)){e.goal=G.boat.d.clone();e.act=null;return}
   if(an&&!e.boat){if(!e.gear.includes('s')){log(e.name+' needs a sword to hunt. Make one in Build','bad');return}if(!G.fight){log('Attacking is off. Turn on the sword button to hunt','bad');return}e.target=an;e.act='hunt';e.goal=null;return}
   if(!e.boat){const b=pickNear(G.bushes,x,y,rad);
     if(b&&b.berries){e.target=b;e.act='work';e.goal=beside(b,e.d);return}
@@ -1003,7 +997,11 @@ function updateSprites(now){
     if(h.badgeLv!==h.lvl){h.badgeLv=h.lvl;b.material.map=lvTex(h.lvl).t;b.material.needsUpdate=true}
     const T=lvTex(h.lvl),k=0.65*h.size,sl=h.task==='sleep';
     b.position.copy(h.s.position);b.material.rotation=h.s.material.rotation;b.scale.set(T.W*U*k,T.H*U*k,1);
-    b.center.set(-(sl?2:6.5)*h.size/(T.W*k),0.5-(h.boat?11:sl?5:15)*h.size/(T.H*k))}
+    b.center.set(-(sl?2:6.5)*h.size/(T.W*k),0.5-(h.boat?11:sl?5:15)*h.size/(T.H*k));
+    const bi=h.bIcon,has=h.gear.includes('b')&&!h.boat;
+    if(has&&!bi){h.bIcon=new THREE.Sprite(new THREE.SpriteMaterial({map:TEX.boat.t,alphaTest:0.5,depthTest:false}));h.bIcon.renderOrder=3;world.add(h.bIcon)}
+    if(h.bIcon){const m=h.bIcon,kb=0.4*h.size;m.visible=has;if(has){m.position.copy(h.s.position);m.material.rotation=h.s.material.rotation;m.scale.set(TEX.boat.W*U*kb,TEX.boat.H*U*kb,1);
+      m.center.set(1+(sl?2:6.5)*h.size/(TEX.boat.W*kb),0.5-(sl?5:15)*h.size/(TEX.boat.H*kb))}}}
   const ZA=new V(0,0,1),pul=1+0.08*Math.sin(now/180);
   const placeRing=o=>{const m=o.ring;if(!m)return;m.visible=o.s.visible&&!o.hidden;if(!m.visible)return;m.position.copy(o.d).multiplyScalar(radiusAt(o.d)+0.012);m.quaternion.setFromUnitVectors(ZA,o.d);m.scale.setScalar(pul*(o.kind==='human'?o.size:1))};
   for(const t of G.jobs){placeRing(t);if(t.worker)placeRing(t.worker)}
@@ -1037,11 +1035,13 @@ $('sleepB').addEventListener('click',()=>{if(G.sleeping)wakeAll();else sleepAll(
 $('closeB').addEventListener('click',()=>{$('build').hidden=true;$('buildB').classList.remove('open');syncPanels()});
 $('follow').addEventListener('click',()=>{G.follow=!G.follow;updSel()});
 $('rel').addEventListener('click',release);
+let showStats=false;
+$('statsT').addEventListener('click',()=>{showStats=!showStats;$('statsBox').hidden=!showStats;$('statsT').classList.toggle('on',showStats);document.body.classList.toggle('showstats',showStats)});
 // camina a la orilla más cercana de la isla y se sube a la barca
-$('boatB').addEventListener('click',()=>{const e=G.sel;if(!e||!G.boat||G.boat.hidden||e.boat)return;takeControl(e);
+$('boatB').addEventListener('click',()=>{const e=G.sel;if(!e||!e.gear.includes('b')||e.boat)return;takeControl(e);
   let best=null,ba=9;for(let i=0;i<64;i++){const a0=i/64*Math.PI*2;const t=new V(Math.cos(a0),Math.sin(a0),0.3);t.addScaledVector(e.d,-t.dot(e.d)).normalize();
     for(let a=0.004;a<0.5;a+=0.004){const q=e.d.clone().multiplyScalar(Math.cos(a)).addScaledVector(t,Math.sin(a)).normalize();if(isWater(q)){if(a<ba){ba=a;best=e.d.clone().multiplyScalar(Math.cos(a+0.01)).addScaledVector(t,Math.sin(a+0.01)).normalize()}break}}}
-  if(best){e.goal=best;e.act=null;G.follow=true;log(e.name+' walks to the shore to board the boat','good')}});
+  if(best){e.goal=best;e.act=null;G.follow=true;log(e.name+' walks to the shore to set sail','good')}});
 let playing=false;
 $('play').addEventListener('click',()=>{$('title').hidden=true;playing=true;flyTo(G.village,16);log('Five people light the first campfire');setTimeout(()=>log('Your people work on their own. Tap someone to see them, or Build to buy things'),2500)});
 $('again').addEventListener('click',()=>{newGame();playing=true;flyTo(G.village,16);log('A new lineage begins')});
@@ -1052,9 +1052,9 @@ function hud(){$('pop').textContent=G.humans.length;$('cap').textContent='/ '+G.
   $('rares').textContent=G.found.size;$('raresT').textContent='/ '+G.speciesN;
   $('dayl').textContent='Day '+G.day+' · '+(G.night?'Night':'Day');$('sun').classList.toggle('night',G.night);
   $('food').style.color=G.food<5?'var(--food)':'';$('wood').style.color=G.night&&G.wood<2?'var(--food)':'';
-  const sig=[Math.floor(G.wood),Math.floor(G.stone),!!G.sel,G.sel&&G.sel.gear,!!G.boat,G.tools,G.stoneFire].join();if(sig!==lastSig&&!$('build').hidden){lastSig=sig;renderBuild()}
+  const sig=[Math.floor(G.wood),Math.floor(G.stone),!!G.sel,G.sel&&G.sel.gear,G.tools,G.stoneFire].join();if(sig!==lastSig&&!$('build').hidden){lastSig=sig;renderBuild()}
   if(!$('house').hidden)renderHouse();
-  {const e=G.sel;$('boatB').hidden=!(e&&G.boat&&!G.boat.hidden&&!e.boat&&!e.child&&e.d.angleTo(G.village)<OUT&&G.boat.d.angleTo(G.village)<OUT)}
+  {const e=G.sel;$('boatB').hidden=!(e&&e.gear.includes('b')&&!e.boat)}
   $('fightB').hidden=!G.humans.some(h=>h.gear.includes('s'));
   const Ld=G.leader;$('leader').textContent=Ld?Ld.name+' Lv '+Ld.lvl:'—';
   const e=G.sel;if(e){$('lvlLab').textContent='Level '+e.lvl+' · '+e.xp+'/'+xpNeed(e.lvl)+' xp';$('xpBar').style.width=(e.xp/xpNeed(e.lvl)*100)+'%';
