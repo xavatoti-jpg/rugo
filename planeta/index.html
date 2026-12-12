@@ -382,7 +382,7 @@ function addSprite(tex,d,kind,extra){
   world.add(s);const e=Object.assign({s,d,kind,r:radiusAt(d),sx:1,size:1,tw:tex.W,th:tex.H},extra||{});G.ents.push(e);return e;
 }
 function setTex(e,tex){if(e.s.material.map!==tex.t){e.s.material.map=tex.t;e.s.material.needsUpdate=true}e.tw=tex.W;e.th=tex.H}
-function removeEnt(e){world.remove(e.s);e.s.material.dispose();e.dead=true;G.ents=G.ents.filter(x=>x!==e);if(e.tag){removeEnt(e.tag);e.tag=null}}
+function removeEnt(e){world.remove(e.s);e.s.material.dispose();e.dead=true;G.ents=G.ents.filter(x=>x!==e);if(e.tag){removeEnt(e.tag);e.tag=null}if(e.marked)endJob(e)}
 function freeSpot(center,a0,a1,minGap,list,tries=40){for(let t=0;t<tries;t++){const d=offsetDir(center,a0+rnd()*(a1-a0));if(!isLand(d))continue;if(list.some(o=>!o.dead&&o.d.angleTo(d)<minGap))continue;return d}return null}
 
 function newGame(){
@@ -393,7 +393,7 @@ function newGame(){
   const village=VIL.clone();
   G={ents:[],humans:[],res:[],bushes:[],huts:[],rares:[],chests:[],fire:null,food:16,wood:6,stone:0,time:0,day:1,night:false,speed:1,share:50,
      birthT:0,starveT:0,coldT:0,maxPop:5,over:false,village,cap:0,boat:null,sel:null,follow:true,landed:0,autoCut:false,tools:false,stoneFire:false,
-     blessed:false,found:new Set(),speciesN:0,usedNames:new Set(),
+     blessed:false,jobs:[],jobT:0,found:new Set(),speciesN:0,usedNames:new Set(),
      name:'Planeta '+[0,1].map(()=>SYL[Math.floor(rnd()*SYL.length)]).join('').replace(/^./,c=>c.toUpperCase())+'-'+(1+Math.floor(rnd()*9))};
   // malla
   const geo=new THREE.IcosahedronGeometry(1,40),pos=geo.attributes.position,n=pos.count,col=new Float32Array(n*3),cache=new Map();
@@ -449,6 +449,7 @@ function setGear(e,g){if(!e.gear.includes(g))e.gear+=g;e.set=humanSet(e.v,e.gear
 function killHuman(e,why){
   if(!e||e.dead)return;
   if(e.target&&e.target.res===e)e.target.res=null;
+  freeWorker(e);
   G.humans=G.humans.filter(h=>h!==e);
   if(e===G.sel){if(e.boat&&G.boat){G.boat.d.copy(e.d);G.boat.r=radiusAt(G.boat.d);G.boat.hidden=false}select(null)}
   const gd=freeSpot(G.village,0.06,0.12,0.012,G.ents.filter(o=>o.kind==='grave'),30)||offsetDir(G.village,0.08);
@@ -456,6 +457,29 @@ function killHuman(e,why){
   removeEnt(e);log(e.name+' '+why,'bad');
   if(!G.humans.length)gameOver(e.name+' '+why);
 }
+/* ---------- trabajos asignados: aro de color en el árbol y en su humano ---------- */
+const JOBC=['#ffd166','#ff5ec4','#4fd1ff','#7dff6a','#ff8a3d','#b48cff','#ff5a5a','#5affc8'];
+let jobCi=0;
+function makeRing(col,rad){const m=new THREE.Mesh(new THREE.RingGeometry(rad*0.72,rad,40),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:0.95,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4}));m.renderOrder=2;world.add(m);return m}
+function dropRing(o){if(o&&o.ring){world.remove(o.ring);o.ring.geometry.dispose();o.ring.material.dispose();o.ring=null}}
+function startJob(t){
+  const used=new Set(G.jobs.map(j=>j.col));let col=JOBC[jobCi++%JOBC.length];for(let i=0;i<JOBC.length&&used.has(col);i++)col=JOBC[jobCi++%JOBC.length];
+  t.marked=true;t.col=col;t.worker=null;t.ring=makeRing(col,0.16*t.size);
+  t.tag=addSprite(TEX.tag,t.d,'tag',{size:1.1});t.tag.host=t;t.tag.s.material.color.set(col);
+  G.jobs.push(t);const h=assignJobs(t);
+  log(h?h.name+' va a '+(t.yld.stone?'picar':'talar')+(/a$/.test(t.name)?' esa ':' ese ')+t.name.toLowerCase():'Nadie está libre: lo harán cuando alguien termine');
+}
+function endJob(t){t.marked=false;G.jobs=G.jobs.filter(j=>j!==t);dropRing(t);
+  const h=t.worker;t.worker=null;if(h){h.job=null;dropRing(h);if(h.target===t&&h.task==='go'){t.res=null;h.task='idle';h.wait=0.3}}
+  if(t.tag&&!t.dead){removeEnt(t.tag);t.tag=null}}
+function freeWorker(h){const t=h.job;if(!t)return;h.job=null;dropRing(h);if(t.worker===h)t.worker=null;if(t.res===h)t.res=null}
+function assignJobs(only){let got=null;
+  for(const t of G.jobs){if(t.dead||(t.worker&&!t.worker.dead))continue;if(only&&t!==only)continue;
+    const pool=G.humans.filter(h=>!h.child&&!h.job&&h!==G.sel&&!h.dead);if(!pool.length)break;
+    pool.sort((a,b)=>{const pa=(a.task==='idle'||a.task==='wander'?0:a.task==='go'&&a.target&&a.target.kind==='bush'?0.05:0.3),pb=(b.task==='idle'||b.task==='wander'?0:b.task==='go'&&b.target&&b.target.kind==='bush'?0.05:0.3);return a.d.angleTo(t.d)+pa-(b.d.angleTo(t.d)+pb)});
+    const h=pool[0];h.job=t;t.worker=h;h.ring=makeRing(t.col,0.1);got=h;
+    if(h.task==='idle'||h.task==='wander'||h.task==='go'){if(h.target&&h.target.res===h)h.target.res=null;decide(h)}}
+  return got}
 const randomVictim=()=>{const a=G.humans.filter(h=>!h.child),p=a.length&&rnd()<0.7?a:G.humans;return p[Math.floor(rnd()*p.length)]};
 
 /* ================= IA de la aldea ================= */
@@ -468,7 +492,8 @@ function decide(e){
   e.target=null;
   if(!e.child){
     const food=()=>nearest(G.bushes,e.d,o=>o.berries&&!o.res,ISL*1.05);
-    const mat=()=>nearest(G.res,e.d,o=>!o.res&&(G.autoCut?o.island:o.marked),ISL*1.05);
+    if(e.job&&!e.job.dead&&(!e.job.res||e.job.res===e)){const t=e.job;t.res=e;e.target=t;e.task='go';e.goal=beside(t,e.d);return}
+    const mat=()=>nearest(G.res,e.d,o=>!o.res&&!o.marked&&G.autoCut&&o.island,ISL*1.05);
     const t=rnd()*100<G.share?(food()||mat()):(mat()||food());
     if(t){t.res=e;e.target=t;e.task='go';e.goal=beside(t,e.d);return}
   }
@@ -532,7 +557,7 @@ function carryKey(c){return !c?'none':c.wood?'wood':c.stone?'stone':'food'}
 const keys={};
 function select(e){
   G.sel=e;G.follow=true;$('selp').hidden=!e;document.body.classList.toggle('sel',!!e);
-  if(e){if(e.target&&e.target.res===e)e.target.res=null;e.target=null;e.goal=null;e.act=null;e.task='player';if(cam.dist>20)flyTo(e.d,15)}
+  if(e){freeWorker(e);if(e.target&&e.target.res===e)e.target.res=null;e.target=null;e.goal=null;e.act=null;e.task='player';if(cam.dist>20)flyTo(e.d,15)}
   updSel();renderBuild();
 }
 function updSel(){const e=G.sel;if(!e)return;
@@ -650,6 +675,7 @@ function sim(dt){
   if(G.night&&!G.fireLit&&G.humans.length){G.coldT+=dt;if(G.coldT>12){G.coldT=0;if(rnd()<0.45)killHuman(randomVictim(),'murió de frío en la noche')}}else G.coldT=0;
   const adults=G.humans.filter(h=>!h.child).length;G.birthT+=dt;
   if(G.birthT>24&&!G.night&&adults>=2&&G.humans.length<G.cap&&G.food>=10){G.birthT=0;G.food-=4;const b=spawnHuman(offsetDir(G.village,0.01),true);log('¡Nació '+b.name+'! Ya son '+G.humans.length,'good')}
+  G.jobT+=dt;if(G.jobT>0.5){G.jobT=0;assignJobs()}
   G.maxPop=Math.max(G.maxPop,G.humans.length);
 }
 
@@ -704,8 +730,7 @@ function clickAt(x,y,type){
   const t=pickNear(G.res,x,y,rad);
   if(!e){ // sin selección: marcar árboles y rocas para talar
     if(t){if(!t.island&&t.d.angleTo(G.village)>ISL*1.1){showTip(t,x,y);log('Esa está lejos: lleva a alguien para talarla','bad');return}
-      t.marked=!t.marked;if(t.marked){t.tag=addSprite(TEX.tag,t.d,'tag',{size:1.1});t.tag.host=t}else if(t.tag){removeEnt(t.tag);t.tag=null}
-      if(!G.hintMark){G.hintMark=true;log('Marcado. Tu gente lo talará cuando trabaje en materiales')}}
+      if(t.marked){endJob(t);log('Desmarcado')}else startJob(t)}
     else{const o=pickNear(G.ents,x,y,rad);if(o)showTip(o,x,y)}
     return}
   G.follow=true;e.warned=false;
@@ -725,7 +750,7 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 /* ================= etiquetas ================= */
 function label(o){
   if(o.kind==='human')return [o.name+(o.child?' (niño)':''),o===G.sel?'La controlas tú':'Toca para controlar'];
-  if(o.kind==='res'){if(o.rare&&!G.found.has(o.rare))return ['¿Una planta rara?','Acércate con alguien'];return [o.name,o.marked?'Marcado para talar':o.island||o.d.angleTo(G.village)<ISL*1.1?'Toca para marcar':'Lejos de la aldea']}
+  if(o.kind==='res'){if(o.rare&&!G.found.has(o.rare))return ['¿Una planta rara?','Acércate con alguien'];return [o.name,o.marked?(o.worker?o.worker.name+' va a '+(o.yld.stone?'picarla':'talarlo'):'Esperando a alguien libre'):o.island||o.d.angleTo(G.village)<ISL*1.1?'Toca para marcar':'Lejos de la aldea']}
   if(o.kind==='world')return G.found.has('world')?['Árbol del Mundo','Su bendición protege a tu linaje']:['Un brillo dorado','¿Qué será?'];
   if(o.kind==='bush')return [o.berries?'Arbusto de bayas':'Arbusto sin bayas',o.berries?'Comida':'Volverá a dar fruto'];
   if(o.kind==='tag')return label(o.host);
@@ -767,6 +792,9 @@ function updateSprites(now){
     if(e.kind==='human'&&e.expo>0.05){const k=Math.min(1,e.expo)*(0.5+0.5*Math.sin(now/120));if(e.lastZone==='cold'){rr*=1-0.5*k;gg*=1-0.2*k}else{gg*=1-0.5*k;bb*=1-0.6*k}}
     e.s.material.color.setRGB(rr,gg,bb);
   }
+  const ZA=new V(0,0,1),pul=1+0.08*Math.sin(now/180);
+  const placeRing=o=>{const m=o.ring;if(!m)return;m.visible=o.s.visible&&!o.hidden;if(!m.visible)return;m.position.copy(o.d).multiplyScalar(radiusAt(o.d)+0.012);m.quaternion.setFromUnitVectors(ZA,o.d);m.scale.setScalar(pul*(o.kind==='human'?o.size:1))};
+  for(const t of G.jobs){placeRing(t);if(t.worker)placeRing(t.worker)}
   marker.visible=!!(G.sel&&G.sel.s.visible);
   if(marker.visible){const e=G.sel;marker.position.copy(e.d).multiplyScalar(e.r+(e.boat?0.3:0.36)*e.size+0.03*Math.sin(now/200));marker.material.rotation=e.s.material.rotation}
   const f=G.fire;setTex(f,G.fireLit?FIRE[((now/130)|0)%3]:TEX.fireOut);
