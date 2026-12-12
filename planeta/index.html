@@ -84,7 +84,7 @@ button.on{background:var(--fire);color:#1a0f05}
     <div class="speeds" role="group" aria-label="Velocidad">
       <button data-s="0" aria-label="Pausa">II</button><button data-s="1" class="on">x1</button><button data-s="2">x2</button><button data-s="4">x4</button>
     </div>
-    <button id="cutB">Tala: manual</button><button id="home">Aldea</button>
+    <button id="home">Aldea</button>
   </div>
 </div>
 
@@ -119,7 +119,9 @@ button.on{background:var(--fire);color:#1a0f05}
     <p>Un planeta pequeño. Una isla. Cinco personas.<br>Que tu linaje no se extinga.</p>
     <ul>
       <li>Arrastra para girar el planeta, rueda o pellizco para acercar</li>
-      <li>Toca árboles y rocas para marcarlos: tu gente los talará</li>
+      <li>Tu gente trabaja sola: recoge comida, tala, pica piedra y caza</li>
+      <li>Tú decides qué construir y a dónde explorar</li>
+      <li>Toca un árbol, roca o animal para que lo hagan primero</li>
       <li>Toca a una persona para controlarla tú</li>
       <li>Caza animales para subir de nivel: el más fuerte será el líder</li>
       <li>Construye una barca para salir de la isla</li>
@@ -439,7 +441,7 @@ function newGame(){
   do{VIL.copy(randDir())}while(Math.abs(VIL.y)>0.4);
   const village=VIL.clone();
   G={ents:[],humans:[],res:[],bushes:[],huts:[],rares:[],chests:[],fire:null,food:16,wood:6,stone:0,time:0,day:1,night:false,speed:1,
-     birthT:0,starveT:0,coldT:0,maxPop:5,over:false,village,cap:0,boat:null,sel:null,follow:true,landed:0,autoCut:false,tools:false,stoneFire:false,
+     birthT:0,starveT:0,coldT:0,maxPop:5,over:false,village,cap:0,boat:null,sel:null,follow:true,landed:0,autoCut:true,tools:false,stoneFire:false,
      blessed:false,jobs:[],jobT:0,animals:[],leader:null,animT:0,found:new Set(),speciesN:0,usedNames:new Set(),
      name:'Planeta '+[0,1].map(()=>SYL[Math.floor(rnd()*SYL.length)]).join('').replace(/^./,c=>c.toUpperCase())+'-'+(1+Math.floor(rnd()*9))};
   // malla
@@ -553,9 +555,14 @@ function decide(e){
   if(!e.child){
     const food=()=>nearest(G.bushes,e.d,o=>o.berries&&!o.res,ISL*1.05);
     if(e.job&&!e.job.dead&&(!e.job.res||e.job.res===e)){const t=e.job;t.res=e;e.target=t;if(t.kind==='animal'){e.task='hunt';return}e.task='go';e.goal=beside(t,e.d);return}
-    const mat=()=>nearest(G.res,e.d,o=>!o.res&&!o.marked&&G.autoCut&&o.island,ISL*1.05);
-    const hungry=G.food<8+G.humans.length*2;
-    const t=hungry||rnd()<0.5?(food()||mat()):(mat()||food());
+    // todo automático: eligen qué hace falta (comida, madera o piedra) y a veces salen a cazar
+    const wantStone=G.stone<G.wood*0.6,hungry=G.food<8+G.humans.length*2;
+    const mat=st=>nearest(G.res,e.d,o=>!o.res&&!o.marked&&o.island&&!!o.yld.stone===st,ISL*1.05);
+    const mats=()=>mat(wantStone)||mat(!wantStone);
+    const hunters=G.humans.filter(h=>h.task==='hunt').length;
+    if(hunters<2&&rnd()<(hungry?0.35:0.12)){const a=nearest(G.animals,e.d,o=>!o.res&&!o.marked&&o.sp.mode!=='hunt',ISL*0.95);
+      if(a){a.res=e;e.target=a;e.task='hunt';e.chase=G.time;return}}
+    const t=hungry||rnd()<0.4?(food()||mats()):(mats()||food());
     if(t){t.res=e;e.target=t;e.task='go';e.goal=beside(t,e.d);return}
   }
   const d=freeSpot(G.village,0.015,0.09,0,[],6);
@@ -608,7 +615,7 @@ function simHuman(e,dt){
       e.walking=true;if(step(e.d,e.goal,sp)){e.task='work';e.wait=workTime(t.kind==='bush'?1.6:2.8)}break}
     case 'work':e.wait-=dt;if(e.wait<=0){const t=e.target;t.res=null;e.carry=t.dead?null:harvest(e,t);e.task='return';e.goal=offsetDir(G.village,0.01+rnd()*0.015)}break;
     case 'hunt':{const a=e.target;
-      if(!a||a.dead||a.d.angleTo(G.village)>ISL*1.15||(e.job!==a&&a.d.angleTo(e.d)>0.06)){if(a&&a.res===e)a.res=null;e.target=null;e.task='idle';e.wait=0.4;break}
+      if(!a||a.dead||a.d.angleTo(G.village)>ISL*1.15||(e.job!==a&&(e.chase?G.time-e.chase>25:a.d.angleTo(e.d)>0.06))){e.chase=0;if(a&&a.res===e)a.res=null;e.target=null;e.task='idle';e.wait=0.4;break}
       if(e.d.angleTo(a.d)>0.016){e.walking=true;step(e.d,a.d,sp)}else fightTick(e,a,dt);break}
     case 'return':e.walking=true;if(step(e.d,e.goal,sp)){deliver(e);e.task='idle';e.wait=0.3}break;
     case 'toSleep':e.walking=true;if(step(e.d,e.goal,sp)){deliver(e);e.task='sleep'}break;
@@ -643,7 +650,7 @@ function fightTick(h,a,dt){h.fightT=G.time;h.foe=a;h.atkT=(h.atkT||0)-dt;if(h.at
 function hurtHuman(h,dmg,a){h.hp-=dmg;h.flashT=performance.now()+180;popMsg(h.d,h.r+0.3*h.size,'-'+dmg,'#ff5a5a');
   if(h.hp<=0){killHuman(h,'murió atacado por un '+a.sp.name.toLowerCase());return}
   if(h===G.sel){if(!h.act&&!h.goal&&!Object.values(keys).some(Boolean)){h.act='hunt';h.target=a}}
-  else if(h.task!=='hunt'&&h.task!=='sleep'&&!h.child){if(h.target&&h.target.res===h)h.target.res=null;h.target=a;h.task='hunt'}}
+  else if(h.task!=='hunt'&&h.task!=='sleep'&&!h.child){if(h.target&&h.target.res===h)h.target.res=null;h.target=a;h.task='hunt';h.chase=0}}
 function killAnimal(a,h){removeEnt(a);G.animals=G.animals.filter(x=>x!==a);
   const got={food:a.sp.food};popText(a,got);h.carry=h.carry||{};for(const k in got)h.carry[k]=(h.carry[k]||0)+got[k];
   log(h.name+' cazó un '+a.sp.name.toLowerCase()+' (+'+a.sp.xp+' exp)'+(h===G.sel?'. Lleva la carne a la fogata':''),'good');
@@ -658,6 +665,11 @@ function updLeader(){let b=G.leader&&!G.leader.dead?G.leader:null;
   for(const h of G.humans)if(!h.child&&h.lvl>=2&&(!b||h.lvl>b.lvl||(!G.leader&&h.lvl===b.lvl&&h.xp>b.xp)))b=h;
   if(b!==G.leader){const old=G.leader;G.leader=b;
     if(b)log(old&&!old.dead?'¡'+b.name+' supera a '+old.name+' y ahora es el líder!':'¡'+b.name+' es el líder del linaje! Con un líder la aldea trabaja más rápido','rare');updSel()}}
+// la isla se recupera: crecen árboles nuevos y aparecen rocas para que el trabajo nunca se acabe
+function regrowIsland(){const isl=G.res.filter(o=>o.island&&!o.dead),near=[...isl,...G.bushes,G.fire,...G.huts];
+  const trees=isl.filter(o=>!o.yld.stone).length,rocks=isl.length-trees;
+  for(let i=0;i<(trees<55?2:0);i++){const d=freeSpot(G.village,0.08,ISL*0.95,0.018,near);if(d){const p=rnd()<0.5;const o=addSprite(p?TEX.pine:TEX.oak,d,'res',{name:p?'Pino':'Roble',hp:3,yld:{wood:2},island:true});G.res.push(o);near.push(o)}}
+  if(rocks<10){const d=freeSpot(G.village,0.07,ISL*0.9,0.025,near);if(d)G.res.push(addSprite(TEX.rock,d,'res',{name:'Roca',hp:4,yld:{stone:2},island:true,size:1.1}))}}
 function respawnAnimals(){const isl=G.animals.filter(a=>a.home.angleTo(G.village)<ISL);
   for(const [id,max] of [['conejo',6],['jabali',2]])if(isl.filter(a=>a.id===id).length<max){const d=freeSpot(G.village,ISL*0.5,ISL*0.85,0.01,[]);if(d)spawnAnimal(id,d)}}
 
@@ -781,7 +793,7 @@ function sim(dt){
   for(const h of [...G.humans]){simHuman(h,dt);if(!h.dead){exposure(h,dt);explore(h);if(h===G.sel)lookAround(h)}
     if(!h.dead&&h.hp<h.maxHp)h.hp=Math.min(h.maxHp,h.hp+dt*(h.task==='sleep'||h.d.angleTo(G.village)<0.05?0.5:0.1))}
   for(const a of [...G.animals])simAnimal(a,dt);
-  G.animT+=dt;if(G.animT>25){G.animT=0;respawnAnimals()}
+  G.animT+=dt;if(G.animT>25){G.animT=0;respawnAnimals();regrowIsland()}
   const eat=G.humans.reduce((s,h)=>s+(h.child?0.018:0.034),0)*dt;
   G.food=Math.max(0,G.food-eat);
   if(G.night)G.wood=Math.max(0,G.wood-(G.stoneFire?0.035:0.07)*dt);
@@ -871,7 +883,7 @@ function label(o){
   if(o.kind==='human')return [o.name+(o.child?' (niño)':'')+' · Nv '+o.lvl+(o===G.leader?' · Líder':''),'Vida '+Math.ceil(o.hp)+'/'+o.maxHp+' · '+(o===G.sel?'La controlas tú':'Toca para controlar')];
   if(o.kind==='animal'){const m=o.sp.mode,near=o.d.angleTo(G.village)<ISL*1.1;
     return [o.name+' · '+Math.max(0,o.hp)+'/'+o.maxHp+' vida',o.marked?(o.worker?o.worker.name+' va a cazarlo':'Esperando a alguien libre'):m==='hunt'?'¡Peligroso! Ataca a quien se acerque':m==='defend'?'Se defiende si lo atacas'+(near?' · Toca para cazar':''):'Huye si te acercas'+(near?' · Toca para cazar':'')]}
-  if(o.kind==='res'){if(o.rare&&!G.found.has(o.rare))return ['¿Una planta rara?','Acércate con alguien'];return [o.name,o.marked?(o.worker?o.worker.name+' va a '+(o.yld.stone?'picarla':'talarlo'):'Esperando a alguien libre'):o.island||o.d.angleTo(G.village)<ISL*1.1?'Toca para marcar':'Lejos de la aldea']}
+  if(o.kind==='res'){if(o.rare&&!G.found.has(o.rare))return ['¿Una planta rara?','Acércate con alguien'];return [o.name,o.marked?(o.worker?o.worker.name+' va a '+(o.yld.stone?'picarla':'talarlo'):'Esperando a alguien libre'):o.island||o.d.angleTo(G.village)<ISL*1.1?'Toca para que lo hagan primero':'Lejos de la aldea']}
   if(o.kind==='world')return G.found.has('world')?['Árbol del Mundo','Su bendición protege a tu linaje']:['Un brillo dorado','¿Qué será?'];
   if(o.kind==='bush')return [o.berries?'Arbusto de bayas':'Arbusto sin bayas',o.berries?'Comida':'Volverá a dar fruto'];
   if(o.kind==='tag')return label(o.host);
@@ -943,12 +955,10 @@ document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>
 $('home').addEventListener('click',()=>{if(G.sel){G.follow=false;updSel()}flyTo(G.village,16)});
 $('buildB').addEventListener('click',()=>{$('build').hidden=!$('build').hidden;$('buildB').classList.toggle('open',!$('build').hidden);renderBuild()});
 $('closeB').addEventListener('click',()=>{$('build').hidden=true;$('buildB').classList.remove('open')});
-$('cutB').addEventListener('click',()=>{G.autoCut=!G.autoCut;$('cutB').textContent='Tala: '+(G.autoCut?'automática':'manual');$('cutB').classList.toggle('on',G.autoCut);
-  log(G.autoCut?'Tu gente talará árboles y rocas de la isla por su cuenta':'Solo se talarán los árboles y rocas que marques')});
 $('follow').addEventListener('click',()=>{G.follow=!G.follow;updSel()});
 $('rel').addEventListener('click',release);
 let playing=false;
-$('play').addEventListener('click',()=>{$('title').hidden=true;playing=true;flyTo(G.village,16);log('Cinco personas encienden la primera fogata');setTimeout(()=>log('Toca árboles y rocas para marcarlos, o toca a alguien para controlarlo'),2500)});
+$('play').addEventListener('click',()=>{$('title').hidden=true;playing=true;flyTo(G.village,16);log('Cinco personas encienden la primera fogata');setTimeout(()=>log('Tu gente trabaja sola. Tú construyes, exploras, o tocas a alguien para controlarlo'),2500)});
 $('again').addEventListener('click',()=>{newGame();playing=true;flyTo(G.village,16);log('Un nuevo linaje comienza')});
 function gameOver(why){G.over=true;playing=false;$('overWhy').textContent=why+'. Era la última persona de '+G.name+'.';
   $('sDays').textContent=G.day;$('sMax').textContent=G.maxPop;$('sRare').textContent=G.found.size;setTimeout(()=>{$('over').hidden=false},1200)}
