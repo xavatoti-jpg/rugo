@@ -40,6 +40,7 @@ body.panel #log{display:none}
 #selp{position:fixed;right:10px;bottom:10px;width:min(330px,calc(100vw - 20px));display:grid;gap:8px;justify-content:stretch}
 #selp .row{display:flex;gap:8px}#selp .row button{flex:1}
 #selName{color:var(--pop);font-size:20px}
+#fightB{display:flex;align-items:center;gap:4px}#fightB:not(.on){opacity:.75}#fightB:not(.on) svg{filter:grayscale(1)}
 #selRole{color:var(--pop);font-size:13px;border:2px solid var(--pop);padding:0 4px}#selRole:empty{display:none}
 .stat{display:grid;grid-template-columns:max-content 1fr;align-items:center;gap:8px}.stat span{white-space:nowrap}
 #hpBar{background:#e2453b}#huBar{background:#ff9a3d}#thBar{background:#4fb0ff}#faBar{background:#9b7bff}#xpBar{background:#9be38a}
@@ -87,6 +88,10 @@ body.panel #log{display:none}
     <div class="speeds" role="group" aria-label="Speed">
       <button data-s="0" aria-label="Pause">II</button><button data-s="1" class="on">x1</button><button data-s="2">x2</button><button data-s="4">x4</button>
     </div>
+    <button id="fightB" class="on" hidden aria-label="Attack on or off" title="Attack: on"><svg viewBox="0 0 10 10" width="18" height="18" shape-rendering="crispEdges" aria-hidden="true">
+      <rect x="7" y="1" width="2" height="1" fill="#e8edf3"/><rect x="6" y="2" width="2" height="1" fill="#e8edf3"/><rect x="5" y="3" width="2" height="1" fill="#e8edf3"/><rect x="4" y="4" width="2" height="1" fill="#d0d6de"/>
+      <rect x="2" y="4" width="1" height="1" fill="#ffd166"/><rect x="3" y="5" width="2" height="1" fill="#ffd166"/><rect x="4" y="6" width="1" height="1" fill="#ffd166"/>
+      <rect x="2" y="6" width="1" height="1" fill="#7a4e26"/><rect x="1" y="7" width="1" height="1" fill="#7a4e26"/><rect x="0" y="8" width="1" height="1" fill="#5b3720"/></svg><span id="fightL">Attack</span></button>
     <button id="home">Village</button>
   </div>
 </div>
@@ -133,9 +138,9 @@ body.panel #log{display:none}
       <li>Drag to spin the planet, scroll or pinch to zoom</li>
       <li>Your people work on their own: they gather food, chop wood and mine stone</li>
       <li>You decide what to build and where to explore</li>
-      <li>Tap a tree, rock or animal to make it a priority</li>
       <li>Tap a person to control them and see their needs</li>
-      <li>Only people with a sword can hunt and fight. The strongest becomes the leader</li>
+      <li>Only people with a sword can hunt and fight. Turn the sword button on or off to decide if they attack</li>
+      <li>The strongest becomes the leader</li>
       <li>Watch hunger, thirst and tiredness. Tap a house to put everyone to sleep</li>
       <li>Build a boat to leave the island</li>
       <li>Careful: without the right clothes, cold and heat kill</li>
@@ -462,7 +467,7 @@ function newGame(){
   const village=VIL.clone();
   G={ents:[],humans:[],res:[],bushes:[],huts:[],rares:[],chests:[],fire:null,food:16,wood:6,stone:0,time:0,day:1,night:false,speed:1,
      birthT:0,starveT:0,coldT:0,maxPop:5,over:false,village,cap:0,boat:null,sel:null,follow:true,landed:0,autoCut:true,tools:false,stoneFire:false,
-     blessed:false,sleeping:false,jobs:[],jobT:0,animals:[],leader:null,animT:0,found:new Set(),speciesN:0,usedNames:new Set(),
+     blessed:false,sleeping:false,fight:true,jobs:[],jobT:0,animals:[],leader:null,animT:0,found:new Set(),speciesN:0,usedNames:new Set(),
      name:'Planet '+[0,1].map(()=>SYL[Math.floor(rnd()*SYL.length)]).join('').replace(/^./,c=>c.toUpperCase())+'-'+(1+Math.floor(rnd()*9))};
   // malla
   const geo=new THREE.IcosahedronGeometry(1,40),pos=geo.attributes.position,n=pos.count,col=new Float32Array(n*3),cache=new Map();
@@ -516,7 +521,7 @@ function newGame(){
   const lon=Math.atan2(village.z,village.x);G.phase=lon-Math.PI/2+0.35;
   $('pname').textContent=G.name;$('over').hidden=true;$('log').textContent='';
   reveal(village,ISL+0.08);
-  setSpeed(1);select(null);renderBuild();
+  setSpeed(1);select(null);renderBuild();updFight();
 }
 function addHut(first){const d=freeSpot(G.village,first?0.045:0.04,first?0.05:0.11,0.03,[G.fire,...G.huts],60);if(!d)return false;
   G.huts.push(addSprite(TEX.hut,d,'hut',{name:'House',size:1.25}));G.cap+=first?6:4;return true}
@@ -583,7 +588,7 @@ function decide(e){
     const mat=st=>nearest(G.res,e.d,o=>!o.res&&!o.marked&&o.island&&!!o.yld.stone===st,ISL*1.05);
     const mats=()=>mat(wantStone)||mat(!wantStone);
     const hunters=G.humans.filter(h=>h.task==='hunt').length;
-    if(e.gear.includes('s')&&hunters<2&&rnd()<(hungry?0.35:0.12)){const a=nearest(G.animals,e.d,o=>!o.res&&!o.marked&&o.sp.mode!=='hunt',ISL*0.95);
+    if(canFight(e)&&hunters<2&&rnd()<(hungry?0.35:0.12)){const a=nearest(G.animals,e.d,o=>!o.res&&!o.marked&&o.sp.mode!=='hunt',ISL*0.95);
       if(a){a.res=e;e.target=a;e.task='hunt';e.chase=G.time;return}}
     const t=hungry||rnd()<0.4?(food()||mats()):(mats()||food());
     if(t){t.res=e;e.target=t;e.task='go';e.goal=beside(t,e.d);return}
@@ -664,6 +669,7 @@ function carryKey(c){return !c?'none':c.wood?'wood':c.stone?'stone':'food'}
 /* ================= animales, combate, niveles y líder ================= */
 function hpFor(l){return 8+l*2}
 const xpNeed=l=>l*10;
+const canFight=h=>G.fight&&h.gear.includes('s');
 function spawnAnimal(id,d){const S=ANIMALS[id];
   const a=addSprite(ATEX[id][0],d,'animal',{sp:S,id,name:S.name,set:ATEX[id],hp:S.hp,maxHp:S.hp,home:d.clone(),goal:null,wait:rnd()*3,atkT:0,look:rnd(),fleeT:0,tired:0,anim:rnd(),size:S.size,moving:false,prey:null});
   G.animals.push(a);return a}
@@ -686,7 +692,7 @@ function fightTick(h,a,dt){h.fightT=G.time;h.foe=a;h.atkT=(h.atkT||0)-dt;if(h.at
   if(a.hp<=0)killAnimal(a,h)}
 function hurtHuman(h,dmg,a){h.hp-=dmg;h.flashT=performance.now()+180;popMsg(h.d,h.r+0.3*h.size,'-'+dmg,'#ff5a5a');
   if(h.hp<=0){killHuman(h,'was killed by a '+a.sp.name.toLowerCase());return}
-  const armed=h.gear.includes('s');
+  const armed=canFight(h);
   if(h===G.sel){if(armed&&!h.act&&!h.goal&&!Object.values(keys).some(Boolean)){h.act='hunt';h.target=a}}
   else if(!armed){if(h.task!=='sleep'&&h.task!=='return'){if(h.target&&h.target.res===h)h.target.res=null;h.target=null;h.task='return';h.goal=offsetDir(G.village,0.012)}}
   else if(h.task!=='hunt'&&h.task!=='sleep'&&!h.child){if(h.target&&h.target.res===h)h.target.res=null;h.target=a;h.task='hunt';h.chase=0}}
@@ -901,17 +907,11 @@ function clickAt(x,y,type){
   if(h){if(h!==G.sel){select(h);log('Now controlling '+h.name)}return}
   const e=G.sel;
   const t=pickNear(G.res,x,y,rad),an=pickNear(G.animals,x,y,rad);
-  if(!e&&an){ // sin selección: marcar un animal para cazarlo
-    if(an.d.angleTo(G.village)>ISL*1.1){showTip(an,x,y);log('Too far: take someone there to hunt it','bad');return}
-    if(an.marked){endJob(an);log('Unmarked')}else if(!G.humans.some(h=>h.gear.includes('s'))){showTip(an,x,y);log('Nobody has a sword. Select someone and make one in Build','bad')}else startJob(an);return}
-  if(!e){ // sin selección: marcar árboles y rocas para talar
-    if(t){if(!t.island&&t.d.angleTo(G.village)>ISL*1.1){showTip(t,x,y);log('Too far: take someone there','bad');return}
-      if(t.marked){endJob(t);log('Unmarked')}else startJob(t)}
-    else{const o=pickNear(G.ents,x,y,rad);if(o)showTip(o,x,y)}
-    return}
+  if(!e){ // sin selección solo se eligen humanos (y casas); lo demás solo muestra su nombre
+    const o=pickNear(G.ents,x,y,rad);if(o)showTip(o,x,y);return}
   G.follow=true;e.warned=false;
   if(G.boat&&!G.boat.hidden&&pickNear([G.boat],x,y,rad)){e.goal=G.boat.d.clone();e.act=null;return}
-  if(an&&!e.boat){if(!e.gear.includes('s')){log(e.name+' needs a sword to hunt. Make one in Build','bad');return}e.target=an;e.act='hunt';e.goal=null;return}
+  if(an&&!e.boat){if(!e.gear.includes('s')){log(e.name+' needs a sword to hunt. Make one in Build','bad');return}if(!G.fight){log('Attacking is off. Turn on the sword button to hunt','bad');return}e.target=an;e.act='hunt';e.goal=null;return}
   if(!e.boat){const b=pickNear(G.bushes,x,y,rad);
     if(b&&b.berries){e.target=b;e.act='work';e.goal=beside(b,e.d);return}
     if(t){e.target=t;e.act='work';e.goal=beside(t,e.d);return}}
@@ -928,8 +928,8 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 function label(o){
   if(o.kind==='human')return [o.name+(o.child?' (child)':'')+' · Lv '+o.lvl+(o===G.leader?' · Leader':''),'Hunger '+Math.round(o.hunger)+'% · Thirst '+Math.round(o.thirst)+'% · Tired '+Math.round(o.fatigue)+'%'];
   if(o.kind==='animal'){const m=o.sp.mode,near=o.d.angleTo(G.village)<ISL*1.1;
-    return [o.name+' · '+Math.max(0,o.hp)+'/'+o.maxHp+' health',o.marked?(o.worker?o.worker.name+' will hunt it':'Waiting for someone with a sword'):m==='hunt'?'Dangerous! Attacks anyone nearby':m==='defend'?'Fights back if attacked'+(near?' · Tap to hunt':''):'Runs away if you get close'+(near?' · Tap to hunt':'')]}
-  if(o.kind==='res'){if(o.rare&&!G.found.has(o.rare))return ['A rare plant?','Get closer with someone'];return [o.name,o.marked?(o.worker?o.worker.name+' will '+(o.yld.stone?'mine':'chop')+' it':'Waiting for someone free'):o.island||o.d.angleTo(G.village)<ISL*1.1?'Tap to make it a priority':'Far from the village']}
+    return [o.name+' · '+Math.max(0,o.hp)+'/'+o.maxHp+' health',o.marked?(o.worker?o.worker.name+' will hunt it':'Waiting for someone with a sword'):m==='hunt'?'Dangerous! Attacks anyone nearby':m==='defend'?'Fights back if attacked':'Runs away if you get close']}
+  if(o.kind==='res'){if(o.rare&&!G.found.has(o.rare))return ['A rare plant?','Get closer with someone'];return [o.name,o.marked?(o.worker?o.worker.name+' will '+(o.yld.stone?'mine':'chop')+' it':'Waiting for someone free'):Object.entries(o.yld).map(([k,v])=>'+'+v+' '+RES_NAME[k]).join(' ')]}
   if(o.kind==='world')return G.found.has('world')?['World Tree','Its blessing protects your lineage']:['A golden glow','What could it be?'];
   if(o.kind==='bush')return [o.berries?'Berry bush':'Empty bush',o.berries?'Food':'It will grow back'];
   if(o.kind==='tag')return label(o.host);
@@ -1000,6 +1000,10 @@ function log(msg,kind){const d=document.createElement('div');d.textContent=msg;i
   while(L.children.length>5)L.lastChild.remove();setTimeout(()=>{d.style.opacity=0;setTimeout(()=>d.remove(),1000)},7000)}
 function setSpeed(s){G.speed=s;document.querySelectorAll('[data-s]').forEach(b=>b.classList.toggle('on',+b.dataset.s===s))}
 document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>setSpeed(+b.dataset.s)));
+$('fightB').addEventListener('click',()=>{G.fight=!G.fight;updFight();
+  if(!G.fight)for(const h of G.humans){if(h.task==='hunt'){if(h.target&&h.target.res===h)h.target.res=null;h.target=null;h.task='idle';h.wait=0.3}if(h.act==='hunt')h.act=null}
+  log(G.fight?'Attack on: people with swords will hunt and fight':'Attack off: nobody will attack, they run away instead',G.fight?'good':'bad')});
+function updFight(){const b=$('fightB');b.classList.toggle('on',G.fight);$('fightL').textContent=G.fight?'Attack':'No attack';b.title='Attack: '+(G.fight?'on':'off')}
 $('home').addEventListener('click',()=>{if(G.sel){G.follow=false;updSel()}flyTo(G.village,16)});
 $('buildB').addEventListener('click',()=>{$('house').hidden=true;$('build').hidden=!$('build').hidden;syncPanels();$('buildB').classList.toggle('open',!$('build').hidden);renderBuild()});
 const syncPanels=()=>document.body.classList.toggle('panel',!$('house').hidden||!$('build').hidden);
@@ -1009,7 +1013,7 @@ $('closeB').addEventListener('click',()=>{$('build').hidden=true;$('buildB').cla
 $('follow').addEventListener('click',()=>{G.follow=!G.follow;updSel()});
 $('rel').addEventListener('click',release);
 let playing=false;
-$('play').addEventListener('click',()=>{$('title').hidden=true;playing=true;flyTo(G.village,16);log('Five people light the first campfire');setTimeout(()=>log('Your people work on their own. You build, explore, or tap someone to control them'),2500)});
+$('play').addEventListener('click',()=>{$('title').hidden=true;playing=true;flyTo(G.village,16);log('Five people light the first campfire');setTimeout(()=>log('Your people work on their own. Tap someone to control them, or Build to buy things'),2500)});
 $('again').addEventListener('click',()=>{newGame();playing=true;flyTo(G.village,16);log('A new lineage begins')});
 function gameOver(why){G.over=true;playing=false;$('overWhy').textContent=why+'. They were the last person on '+G.name+'.';
   $('sDays').textContent=G.day;$('sMax').textContent=G.maxPop;$('sRare').textContent=G.found.size;setTimeout(()=>{$('over').hidden=false},1200)}
@@ -1020,6 +1024,7 @@ function hud(){$('pop').textContent=G.humans.length;$('cap').textContent='/ '+G.
   $('food').style.color=G.food<5?'var(--food)':'';$('wood').style.color=G.night&&G.wood<2?'var(--food)':'';
   const sig=[Math.floor(G.wood),Math.floor(G.stone),!!G.sel,G.sel&&G.sel.gear,!!G.boat,G.tools,G.stoneFire].join();if(sig!==lastSig&&!$('build').hidden){lastSig=sig;renderBuild()}
   if(!$('house').hidden)renderHouse();
+  $('fightB').hidden=!G.humans.some(h=>h.gear.includes('s'));
   const Ld=G.leader;$('leader').textContent=Ld?Ld.name+' Nv '+Ld.lvl:'—';
   const e=G.sel;if(e){$('lvlLab').textContent='Level '+e.lvl+' · '+e.xp+'/'+xpNeed(e.lvl)+' xp';$('xpBar').style.width=(e.xp/xpNeed(e.lvl)*100)+'%';
     $('hpLab').textContent='Health '+Math.ceil(e.hp)+'/'+e.maxHp;$('hpBar').style.width=Math.max(0,e.hp/e.maxHp*100)+'%';
